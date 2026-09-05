@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Alpha - Technical Market Analyst</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="bg-[#080c14] text-slate-100 min-h-screen flex flex-col antialiased select-none">
+    <div id="app" class="flex flex-col h-screen overflow-hidden">
+      <!-- Fixed Header Container -->
+      <header id="header-container" class="shrink-0 z-20"></header>
+
+      <!-- Main Scrollable Content Area -->
+      <main id="main-content" class="flex-1 overflow-y-auto px-3.5 py-3 space-y-3.5"></main>
+
+      <!-- Follow-up Interactive Chat Area (Docked at bottom) -->
+      <footer id="chat-container" class="shrink-0 z-10"></footer>
+    </div>
+
+    <!-- Modals & Overlay Mount Points -->
+    <div id="modal-container" class="relative z-50"></div>
+    <div id="toast-container" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 items-center"></div>
+
+    <script type="module" src="./sidepanel.ts"></script>
+  </body>
+</html>
