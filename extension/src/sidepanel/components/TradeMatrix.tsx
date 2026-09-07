@@ -5,7 +5,7 @@
  */
 import { useState } from "preact/hooks";
 import type { FunctionalComponent } from "preact";
-import { Icon } from "./Icon";
+import { Target, Copy, Check } from "lucide-preact";
 import type { TradeSetup } from "@alpha/shared";
 
 export interface TradeMatrixProps {
@@ -75,10 +75,11 @@ export const TradeMatrix: FunctionalComponent<TradeMatrixProps> = ({
           title={`Copy ${label}`}
           onClick={() => handleCopyField(label, value)}
         >
-          <Icon
-            name={isCopied ? "check" : "copy"}
-            className={`w-3 h-3 ${isCopied ? "text-emerald-400" : ""}`}
-          />
+          {isCopied ? (
+            <Check className="w-3 h-3 text-emerald-400" />
+          ) : (
+            <Copy className="w-3 h-3" />
+          )}
         </button>
       </div>
     );
@@ -89,7 +90,7 @@ export const TradeMatrix: FunctionalComponent<TradeMatrixProps> = ({
       {/* Header & Master Copy Action */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <Icon name="target" className="w-3.5 h-3.5 text-cyan-400" />
+          <Target className="w-3.5 h-3.5 text-cyan-400" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">
             Execution Matrix
           </h3>
@@ -100,10 +101,11 @@ export const TradeMatrix: FunctionalComponent<TradeMatrixProps> = ({
           className="text-[10px] font-medium text-slate-400 hover:text-cyan-300 px-2 py-0.5 rounded bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 flex items-center gap-1 transition-colors"
           onClick={handleCopyAll}
         >
-          <Icon
-            name={copiedAll ? "check" : "copy"}
-            className={`w-3 h-3 ${copiedAll ? "text-emerald-400" : ""}`}
-          />
+          {copiedAll ? (
+            <Check className="w-3 h-3 text-emerald-400" />
+          ) : (
+            <Copy className="w-3 h-3" />
+          )}
           <span>{copiedAll ? "Copied!" : "Copy All"}</span>
         </button>
       </div>
@@ -119,4 +121,3 @@ export const TradeMatrix: FunctionalComponent<TradeMatrixProps> = ({
     </div>
   );
 };
-

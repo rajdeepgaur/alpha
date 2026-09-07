@@ -4,8 +4,14 @@
  * when a timeframe < 1 hour is detected, or when the extension is in its idle initial state.
  */
 import type { FunctionalComponent } from "preact";
-import { Icon } from "./Icon";
-import type { IconName } from "../../utils/icons";
+import {
+  BarChart2,
+  AlertCircle,
+  Clock,
+  AlertTriangle,
+  Shield,
+  Crosshair,
+} from "lucide-preact";
 
 export interface EmptyStateProps {
   mode: "idle" | "no-chart" | "error" | "invalid-timeframe";
@@ -18,7 +24,7 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
   errorMessage,
   onScanClick,
 }) => {
-  let iconName: IconName = "bar-chart-2";
+  let ModeIcon = BarChart2;
   let title = "Ready to Analyze Chart (Swing Trading)";
   let description =
     "Open any 1h, 4h, or Daily chart on TradingView, Binance, Zerodha, or your preferred broker, then click Scan Current Chart.";
@@ -26,14 +32,14 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
   let badgeLabel = "SWING VISION AI";
 
   if (mode === "no-chart") {
-    iconName = "alert-circle";
+    ModeIcon = AlertCircle;
     title = "I need a chart to assist you with entry position.";
     description =
       "Please navigate to a tab displaying a financial price chart (candlesticks, line, or OHLC bars) and trigger the scan again.";
     badgeColor = "bg-amber-500/10 text-amber-400 border-amber-500/30";
     badgeLabel = "NO CHART";
   } else if (mode === "invalid-timeframe") {
-    iconName = "clock";
+    ModeIcon = Clock;
     title = "Higher Timeframe Required for Swing Trading";
     description =
       errorMessage ||
@@ -41,7 +47,7 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
     badgeColor = "bg-amber-500/10 text-amber-400 border-amber-500/30";
     badgeLabel = "TIMEFRAME < 1H";
   } else if (mode === "error") {
-    iconName = "alert-triangle";
+    ModeIcon = AlertTriangle;
     title = "Analysis Encountered an Issue";
     description =
       errorMessage ||
@@ -55,7 +61,7 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
       {/* Icon Orb */}
       <div className="relative">
         <div className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center shadow-lg">
-          <Icon name={iconName} className="w-7 h-7 text-cyan-400" />
+          <ModeIcon className="w-7 h-7 text-cyan-400" />
         </div>
         <div
           className={`absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-mono border ${badgeColor}`}
@@ -76,7 +82,7 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
         /* Swing Timeframe Recommendations */
         <div className="w-full bg-amber-950/30 rounded-xl p-3 border border-amber-800/40 text-left">
           <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-amber-400 mb-2 font-semibold">
-            <Icon name="clock" className="w-3 h-3 text-amber-400" />
+            <Clock className="w-3 h-3 text-amber-400" />
             <span>Recommended Swing Timeframes</span>
           </div>
           <div className="grid grid-cols-2 gap-2 text-[11px] text-amber-200">
@@ -94,7 +100,7 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
         /* Supported Platforms Grid */
         <div className="w-full bg-slate-950/60 rounded-xl p-3 border border-slate-800/80 text-left">
           <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-slate-400 mb-2">
-            <Icon name="shield" className="w-3 h-3 text-emerald-400" />
+            <Shield className="w-3 h-3 text-emerald-400" />
             <span>100% Vision Swing Analysis</span>
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-[11px] text-slate-300">
@@ -124,10 +130,9 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
         onClick={onScanClick}
         className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-bullish-glow transition-all active:scale-98"
       >
-        <Icon name="crosshair" className="w-4 h-4 text-slate-950" />
+        <Crosshair className="w-4 h-4 text-slate-950" />
         <span>Scan Current Chart Tab</span>
       </button>
     </div>
   );
 };
-

@@ -5,7 +5,7 @@
  */
 import { useState, useRef, useEffect } from "preact/hooks";
 import type { FunctionalComponent } from "preact";
-import { Icon } from "./Icon";
+import { Sparkles, Send } from "lucide-preact";
 import type { ChatMessage, AnalysisResponse } from "@alpha/shared";
 
 export interface ChatBoxProps {
@@ -192,7 +192,7 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
       {/* Section Header: Scoped context indicator with symbol only */}
       <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 px-0.5">
         <span className="flex items-center gap-1.5 font-bold tracking-wider text-cyan-400 uppercase">
-          <Icon name="sparkles" className="w-3 h-3 text-cyan-400" />
+          <Sparkles className="w-3 h-3 text-cyan-400" />
           <span>TECHNICAL FOLLOW-UP</span>
         </span>
         {analysis?.asset && (
@@ -287,10 +287,9 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
           disabled={isLoading || !inputText.trim()}
           className="p-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
         >
-          <Icon name="send" className="w-4 h-4 text-slate-950" />
+          <Send className="w-4 h-4 text-slate-950" />
         </button>
       </form>
     </footer>
   );
 };
-

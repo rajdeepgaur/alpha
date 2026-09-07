@@ -4,7 +4,7 @@
  */
 import { useState } from "preact/hooks";
 import type { FunctionalComponent } from "preact";
-import { Icon } from "./Icon";
+import { Settings, X, LogOut, Zap } from "lucide-preact";
 import type { UserProfile, UsageStatus } from "@alpha/shared";
 
 export interface SettingsModalProps {
@@ -67,7 +67,7 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
         {/* Modal Header */}
         <div className="px-4 py-3 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Icon name="settings" className="w-4 h-4 text-cyan-400" />
+            <Settings className="w-4 h-4 text-cyan-400" />
             <h2 className="text-xs font-bold font-mono uppercase tracking-wider text-slate-200">
               Alpha Settings
             </h2>
@@ -77,7 +77,7 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
             className="p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800"
             onClick={onClose}
           >
-            <Icon name="x" className="w-4 h-4" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -119,7 +119,7 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
                   onClick={onSignOut}
                   className="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700/80 text-rose-300 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
                 >
-                  <Icon name="log-out" className="w-3.5 h-3.5" />
+                  <LogOut className="w-3.5 h-3.5" />
                   <span>Sign Out</span>
                 </button>
               </>
@@ -166,7 +166,7 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
                     onClick={onSignInGuest}
                     className="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs flex items-center justify-center gap-1.5 transition-colors"
                   >
-                    <Icon name="zap" className="w-3.5 h-3.5 text-cyan-400" />
+                    <Zap className="w-3.5 h-3.5 text-cyan-400" />
                     <span>Continue as Guest (2 Scans/Day)</span>
                   </button>
                 </div>
@@ -260,4 +260,3 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
     </div>
   );
 };
-
