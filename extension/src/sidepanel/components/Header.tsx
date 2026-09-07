@@ -3,7 +3,7 @@
  * Displays brand, active asset/timeframe badge, analyze button, quota badge, and settings button.
  */
 import type { FunctionalComponent } from "preact";
-import { Icon } from "./Icon";
+import { Sparkles, Settings, BarChart2, Eye, Crosshair } from "lucide-preact";
 import type { UsageStatus } from "@alpha/shared";
 
 export interface HeaderProps {
@@ -61,7 +61,7 @@ export const Header: FunctionalComponent<HeaderProps> = ({
         <div className="flex items-center gap-1.5">
           {usage?.isPro ? (
             <div className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gradient-to-r from-amber-500/20 to-orange-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1">
-              <Icon name="sparkles" className="w-3 h-3 text-amber-400" /> PRO
+              <Sparkles className="w-3 h-3 text-amber-400" /> PRO
             </div>
           ) : (
             <div
@@ -88,7 +88,7 @@ export const Header: FunctionalComponent<HeaderProps> = ({
             title="Settings & Account"
             onClick={onOpenSettings}
           >
-            <Icon name="settings" className="w-4 h-4 text-slate-400" />
+            <Settings className="w-4 h-4 text-slate-400" />
           </button>
         </div>
       </div>
@@ -110,10 +110,7 @@ export const Header: FunctionalComponent<HeaderProps> = ({
           ) : asset || timeframe ? (
             <>
               <div className="flex items-center gap-1.5 truncate">
-                <Icon
-                  name="bar-chart-2"
-                  className="w-3.5 h-3.5 text-cyan-400 shrink-0"
-                />
+                <BarChart2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                 <span className="font-semibold text-slate-200 truncate font-mono">
                   {asset || "CHART"}
                 </span>
@@ -132,7 +129,7 @@ export const Header: FunctionalComponent<HeaderProps> = ({
             </>
           ) : (
             <div className="flex items-center gap-1.5 text-slate-400 text-[11px]">
-              <Icon name="eye" className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <Eye className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <span>Observing active tab</span>
             </div>
           )}
@@ -174,7 +171,7 @@ export const Header: FunctionalComponent<HeaderProps> = ({
             </>
           ) : (
             <>
-              <Icon name="crosshair" className="w-3.5 h-3.5 text-slate-950" />
+              <Crosshair className="w-3.5 h-3.5 text-slate-950" />
               <span>Scan Chart</span>
             </>
           )}

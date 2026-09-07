@@ -3,8 +3,15 @@
  * Displays BUY / SELL / AVOID / INVALID_TIMEFRAME decision with confidence score and executive summary.
  */
 import type { FunctionalComponent } from "preact";
-import { Icon } from "./Icon";
-import type { IconName } from "../../utils/icons";
+import {
+  Sparkles,
+  TrendingUp,
+  TrendingDown,
+  AlertTriangle,
+  Clock,
+  Check,
+  type LucideIcon,
+} from "lucide-preact";
 import type { Verdict } from "@alpha/shared";
 
 export interface VerdictCardProps {
@@ -30,7 +37,7 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
     badgeText: "text-slate-200",
     badgeBorder: "border-slate-700",
     glow: "",
-    icon: "sparkles" as IconName,
+    icon: Sparkles as LucideIcon,
     title: "ANALYSIS COMPLETE",
     meterBg: "bg-slate-500",
     badgeLabel: verdict as string,
@@ -44,7 +51,7 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       badgeText: "text-emerald-300",
       badgeBorder: "border-emerald-500/50",
       glow: "glow-emerald",
-      icon: "trending-up",
+      icon: TrendingUp,
       title: "SWING BUY (LONG)",
       meterBg: "bg-emerald-500",
       badgeLabel: "BUY",
@@ -57,7 +64,7 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       badgeText: "text-rose-300",
       badgeBorder: "border-rose-500/50",
       glow: "glow-crimson",
-      icon: "trending-down",
+      icon: TrendingDown,
       title: "SWING SELL (SHORT)",
       meterBg: "bg-rose-500",
       badgeLabel: "SELL",
@@ -70,7 +77,7 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       badgeText: "text-amber-300",
       badgeBorder: "border-amber-500/50",
       glow: "glow-amber",
-      icon: "alert-triangle",
+      icon: AlertTriangle,
       title: "NO SWING EDGE / CHOP",
       meterBg: "bg-amber-500",
       badgeLabel: "AVOID",
@@ -83,7 +90,7 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       badgeText: "text-amber-300",
       badgeBorder: "border-amber-500/60",
       glow: "glow-amber",
-      icon: "clock",
+      icon: Clock,
       title: "TIMEFRAME < 1H REJECTED",
       meterBg: "bg-amber-500",
       badgeLabel: "TIMEFRAME < 1H",
@@ -102,6 +109,7 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       });
 
   const isInvalidTimeframe = verdict === "INVALID_TIMEFRAME";
+  const VerdictIcon = colorClasses.icon;
 
   return (
     <div
@@ -113,7 +121,7 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
           <div
             className={`px-3 py-1.5 rounded-lg border font-mono font-bold text-sm tracking-wider flex items-center gap-1.5 shadow-sm ${colorClasses.badgeBg} ${colorClasses.badgeText} ${colorClasses.badgeBorder}`}
           >
-            <Icon name={colorClasses.icon} className="w-4 h-4" />
+            <VerdictIcon className="w-4 h-4" />
             <span>{colorClasses.badgeLabel}</span>
           </div>
           <div className="flex flex-col">
@@ -149,7 +157,7 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       {isInvalidTimeframe ? (
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 text-xs text-amber-200 flex flex-col gap-2">
           <div className="flex items-center gap-1.5 font-bold font-mono text-amber-400 uppercase text-[11px]">
-            <Icon name="clock" className="w-3.5 h-3.5 text-amber-400" />
+            <Clock className="w-3.5 h-3.5 text-amber-400" />
             <span>Swing Trading Requires Timeframe ≥ 1 Hour</span>
           </div>
           <p className="text-amber-200/90 leading-relaxed text-[11px]">
@@ -160,12 +168,12 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
           </p>
           <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-amber-500/20 text-[10px] font-mono text-amber-300">
             <span className="px-2 py-0.5 rounded bg-amber-900/60 border border-amber-600/50 font-semibold flex items-center gap-1">
-              <Icon name="check" className="w-3 h-3 text-emerald-400" />{" "}
-              Recommended: 4-Hour (4h)
+              <Check className="w-3 h-3 text-emerald-400" /> Recommended: 4-Hour
+              (4h)
             </span>
             <span className="px-2 py-0.5 rounded bg-amber-900/60 border border-amber-600/50 font-semibold flex items-center gap-1">
-              <Icon name="check" className="w-3 h-3 text-emerald-400" />{" "}
-              Recommended: Daily (1D)
+              <Check className="w-3 h-3 text-emerald-400" /> Recommended: Daily
+              (1D)
             </span>
           </div>
         </div>
@@ -177,4 +185,3 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
     </div>
   );
 };
-
