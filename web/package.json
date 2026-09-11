@@ -1,0 +1,13 @@
+{
+  "name": "@alpha/web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alpha Website - landing, sign-in, profile, privacy & terms (static, no bundler)",
+  "scripts": {
+    "build:css": "tailwindcss -i src/input.css -o public/css/styles.css --minify",
+    "watch:css": "tailwindcss -i src/input.css -o public/css/styles.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}
