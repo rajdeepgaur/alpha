@@ -18,9 +18,9 @@
         <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/50 font-mono font-medium">SWING AI</span>
       </a>
       <nav class="hidden sm:flex items-center gap-6 text-sm">
-        <a href="/" data-nav-link="index.html" class="text-slate-400 hover:text-slate-200 transition-colors">Home</a>
-        <a href="/privacy.html" data-nav-link="privacy.html" class="text-slate-400 hover:text-slate-200 transition-colors">Privacy</a>
-        <a href="/terms.html" data-nav-link="terms.html" class="text-slate-400 hover:text-slate-200 transition-colors">Terms</a>
+        <a href="/" data-nav-link="index" class="text-slate-400 hover:text-slate-200 transition-colors">Home</a>
+        <a href="/privacy" data-nav-link="privacy" class="text-slate-400 hover:text-slate-200 transition-colors">Privacy</a>
+        <a href="/terms" data-nav-link="terms" class="text-slate-400 hover:text-slate-200 transition-colors">Terms</a>
       </nav>
     </div>
   </header>
@@ -37,11 +37,14 @@
         </p>
       </div>
 
+      <p id="login-error" hidden class="mb-4 text-center text-xs text-rose-300 bg-rose-950/40 border border-rose-800/50 rounded-lg py-2 px-3">
+        Sign-in didn't complete. Please try again.
+      </p>
+
       <button
+        id="google-signin-btn"
         type="button"
-        disabled
-        class="w-full py-2.5 px-3 rounded-lg bg-white text-slate-900 font-bold text-sm flex items-center justify-center gap-2 shadow-sm opacity-90 cursor-not-allowed"
-        title="Wired up in Phase 2b"
+        class="w-full py-2.5 px-3 rounded-lg bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
       >
         <svg class="w-4 h-4" viewBox="0 0 24 24">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -54,13 +57,41 @@
 
       <p class="mt-5 text-center text-[11px] text-slate-500 leading-relaxed">
         By continuing, you agree to Alpha's
-        <a href="/terms.html" class="text-slate-400 hover:text-cyan-400 underline underline-offset-2">Terms of Service</a>
+        <a href="/terms" class="text-slate-400 hover:text-cyan-400 underline underline-offset-2">Terms of Service</a>
         and
-        <a href="/privacy.html" class="text-slate-400 hover:text-cyan-400 underline underline-offset-2">Privacy Policy</a>.
+        <a href="/privacy" class="text-slate-400 hover:text-cyan-400 underline underline-offset-2">Privacy Policy</a>.
       </p>
     </div>
   </main>
 
+  <script src="js/config.js"></script>
   <script src="js/nav.js" defer></script>
+  <script type="module">
+    import { createAuthClient } from "https://esm.sh/@neondatabase/auth@0.5.0-beta";
+
+    const params = new URLSearchParams(location.search);
+    const source = params.get("source") === "extension" ? "extension" : undefined;
+
+    if (params.get("error")) {
+      document.getElementById("login-error").hidden = false;
+    }
+
+    const authClient = createAuthClient(NEON_AUTH_URL);
+    const btn = document.getElementById("google-signin-btn");
+
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        const callbackURL = new URL("/auth-complete", location.origin);
+        if (source) callbackURL.searchParams.set("source", source);
+
+        await authClient.signIn.social({ provider: "google", callbackURL: callbackURL.toString() });
+      } catch (err) {
+        console.error("Google sign-in failed:", err);
+        document.getElementById("login-error").hidden = false;
+        btn.disabled = false;
+      }
+    });
+  </script>
 </body>
 </html>

@@ -5,9 +5,11 @@
   "description": "Alpha Website - landing, sign-in, profile, privacy & terms (static, no bundler)",
   "scripts": {
     "build:css": "tailwindcss -i src/input.css -o public/css/styles.css --minify",
-    "watch:css": "tailwindcss -i src/input.css -o public/css/styles.css --watch"
+    "watch:css": "tailwindcss -i src/input.css -o public/css/styles.css --watch",
+    "dev": "serve -l 5510 public"
   },
   "devDependencies": {
+    "serve": "^14.2.4",
     "tailwindcss": "^3.4.17"
   }
 }

@@ -1,6 +1,7 @@
 // Active-nav-link highlighting only — no auth logic in 2a.
 (function () {
-  var currentPage = location.pathname.split("/").pop() || "index.html";
+  var path = location.pathname.replace(/\/$/, "");
+  var currentPage = path === "" ? "index" : path.split("/").pop();
 
   document.querySelectorAll("[data-nav-link]").forEach(function (link) {
     var target = link.getAttribute("data-nav-link");

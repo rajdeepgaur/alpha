@@ -1,0 +1,53 @@
+import { eq, sql } from "drizzle-orm";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { db } from "../db/index.js";
+import { dailyUsage, subscriptions } from "../db/schema.js";
+
+// No `subscriptions` row means FREE plan at this default — rows are only
+// created when a user actually upgrades.
+const FREE_DAILY_LIMIT = 2;
+
+export interface Entitlement {
+  plan: string;
+  dailyScanLimit: number | null;
+}
+
+export async function getEntitlement(userId: string): Promise<Entitlement> {
+  const [row] = await db
+    .select({ plan: subscriptions.plan, dailyScanLimit: subscriptions.dailyScanLimit })
+    .from(subscriptions)
+    .where(eq(subscriptions.userId, userId))
+    .limit(1);
+
+  return row ?? { plan: "FREE", dailyScanLimit: FREE_DAILY_LIMIT };
+}
+
+export async function checkAndIncrementQuota(userId: string, dailyScanLimit: number | null): Promise<boolean> {
+  if (dailyScanLimit === null) return true; // unlimited plan (e.g. PRO)
+
+  const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD" in UTC
+
+  const result = await db.execute(sql`
+    INSERT INTO daily_usage (user_id, date, scan_count)
+    VALUES (${userId}, ${today}, 1)
+    ON CONFLICT (user_id, date)
+    DO UPDATE SET scan_count = daily_usage.scan_count + 1, updated_at = NOW()
+    WHERE daily_usage.scan_count < ${dailyScanLimit}
+    RETURNING scan_count;
+  `);
+
+  return result.rows.length > 0; // false if the resolved limit is already consumed today
+}
+
+export async function quotaGuard(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const user = request.user!;
+  const entitlement = await getEntitlement(user.sub);
+  const allowed = await checkAndIncrementQuota(user.sub, entitlement.dailyScanLimit);
+
+  if (!allowed) {
+    reply.code(429).send({
+      error: "QUOTA_EXCEEDED",
+      message: "Daily scan limit reached. Try again tomorrow or upgrade to PRO."
+    });
+  }
+}

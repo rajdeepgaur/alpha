@@ -1,9 +1,16 @@
 import Fastify, { FastifyError } from "fastify";
 import cors from "@fastify/cors";
 import sensible from "@fastify/sensible";
+import cookie from "@fastify/cookie";
+import rateLimit from "@fastify/rate-limit";
 import { env } from "./config/env.js";
 import { analyzeRoute } from "./routes/analyze.route.js";
 import { chatRoute } from "./routes/chat.route.js";
+import { authRoute } from "./routes/auth.route.js";
+import { userRoute } from "./routes/user.route.js";
+
+// Fixed extension ID derived from extension/.secrets/extension-key.pem (see AGENTS.md).
+const ALPHA_EXTENSION_ORIGIN = "chrome-extension://akbfcmllndjdgjddphoemchomhpjmflh";
 
 /**
  * Instantiate Fastify Application Server
@@ -18,7 +25,10 @@ const server = Fastify({
 // Register Sensible Fastify utilities
 await server.register(sensible);
 
-// Configure CORS for Chrome Extension and Localhost
+// Cookie support (parses/signs the httpOnly refresh-token cookie for the website)
+await server.register(cookie);
+
+// Configure CORS for the Alpha website and the Alpha Chrome extension only
 await server.register(cors, {
   origin: (origin, cb) => {
     // Allow requests with no origin (like mobile apps, curl, service workers)
@@ -27,8 +37,14 @@ await server.register(cors, {
       return;
     }
 
-    // Allow Chrome Extension origins
-    if (origin.startsWith("chrome-extension://")) {
+    // Allow Alpha's exact Chrome extension origin only (not any chrome-extension://)
+    if (origin === ALPHA_EXTENSION_ORIGIN) {
+      cb(null, true);
+      return;
+    }
+
+    // Allow the deployed Alpha website origin
+    if (origin === env.WEB_ORIGIN) {
       cb(null, true);
       return;
     }
@@ -40,12 +56,6 @@ await server.register(cors, {
       origin.startsWith("https://localhost:") ||
       origin.startsWith("https://127.0.0.1:")
     ) {
-      cb(null, true);
-      return;
-    }
-
-    // In development mode, allow all origins
-    if (env.NODE_ENV === "development") {
       cb(null, true);
       return;
     }
@@ -77,8 +87,17 @@ server.get("/api/v1/health", async () => {
 });
 
 // Register API v1 Route Handlers
+await server.register(
+  async (instance) => {
+    // Rate-limit the auth endpoints specifically — generous but real per-IP limits.
+    await instance.register(rateLimit, { max: 20, timeWindow: "1 minute" });
+    await instance.register(authRoute);
+  },
+  { prefix: "/api/v1" }
+);
 await server.register(analyzeRoute, { prefix: "/api/v1" });
 await server.register(chatRoute, { prefix: "/api/v1" });
+await server.register(userRoute, { prefix: "/api/v1" });
 
 // Global Error Handler
 server.setErrorHandler((error: FastifyError, _request, reply) => {
