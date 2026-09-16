@@ -9,16 +9,21 @@ import type {
   UserProfile,
   UsageStatus,
 } from "@alpha/shared";
-import { getAllStorage, setStorage } from "../../utils/storage";
+import { getAllStorage, getStorage, setStorage } from "../../utils/storage";
 import { captureActiveTab } from "../../utils/capture";
 import { apiClient } from "../../services/api-client";
 
 export type ViewState = "idle" | "scanning" | "analyzed" | "no-chart" | "error";
+export type AuthStatus = "checking" | "authenticated" | "unauthenticated";
 
 export interface ToastItem {
   id: string;
   message: string;
 }
+
+// Update alongside manifest.json's externally_connectable entry and
+// web/public/js/config.js's API_ORIGIN before shipping.
+const ALPHA_WEB_ORIGIN = "http://localhost:5510";
 
 export function useAlphaState() {
   const [viewState, setViewState] = useState<ViewState>("idle");
@@ -31,8 +36,7 @@ export function useAlphaState() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [usage, setUsage] = useState<UsageStatus | null>(null);
   const [backendUrl, setBackendUrl] = useState("http://localhost:3001");
-  const [byokApiKey, setByokApiKey] = useState("");
-  const [useByok, setUseByok] = useState(false);
+  const [authStatus, setAuthStatus] = useState<AuthStatus>("checking");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   // Ref to always access current chat messages in async callbacks
@@ -63,10 +67,10 @@ export function useAlphaState() {
         if (storage.userProfile) setUser(storage.userProfile);
         if (storage.usageStatus) setUsage(storage.usageStatus);
         if (storage.backendUrl) setBackendUrl(storage.backendUrl);
-        if (storage.byokApiKey) setByokApiKey(storage.byokApiKey);
-        if (typeof storage.useByok === "boolean") setUseByok(storage.useByok);
         if (storage.lastCapturedImage) setCapturedImage(storage.lastCapturedImage);
         if (storage.chatHistory) setChatMessages(storage.chatHistory);
+
+        setAuthStatus(storage.authToken ? "authenticated" : "unauthenticated");
 
         if (storage.lastAnalysis && storage.lastAnalysis.chartDetected) {
           setAnalysis(storage.lastAnalysis);
@@ -76,18 +80,41 @@ export function useAlphaState() {
         }
 
         // Refresh usage quota asynchronously
-        apiClient
-          .fetchUsageStatus()
-          .then((freshUsage) => {
-            setUsage(freshUsage);
-          })
-          .catch(console.error);
+        if (storage.authToken) {
+          apiClient
+            .fetchUsageStatus()
+            .then((freshUsage) => {
+              setUsage(freshUsage);
+            })
+            .catch(console.error);
+        }
       } catch (err) {
         console.error("Failed to load initial state from storage:", err);
       }
     }
 
     loadInitialState();
+  }, []);
+
+  // React to the auth handoff arriving asynchronously from the service
+  // worker (chrome.runtime.onMessageExternal) while the side panel is open.
+  useEffect(() => {
+    function handleStorageChange(changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) {
+      if (areaName !== "local") return;
+
+      if ("authToken" in changes) {
+        setAuthStatus(changes.authToken.newValue ? "authenticated" : "unauthenticated");
+      }
+      if ("userProfile" in changes) {
+        setUser(changes.userProfile.newValue ?? null);
+        if (changes.userProfile.newValue) {
+          apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
+        }
+      }
+    }
+
+    chrome.storage.onChanged.addListener(handleStorageChange);
+    return () => chrome.storage.onChanged.removeListener(handleStorageChange);
   }, []);
 
   // Action: Trigger full high-DPI chart scan
@@ -189,18 +216,9 @@ export function useAlphaState() {
   const closeSettings = useCallback(() => setIsSettingsOpen(false), []);
 
   const saveSettings = useCallback(
-    async (newSettings: {
-      backendUrl: string;
-      byokApiKey: string;
-      useByok: boolean;
-    }) => {
+    async (newSettings: { backendUrl: string }) => {
       setBackendUrl(newSettings.backendUrl);
-      setByokApiKey(newSettings.byokApiKey);
-      setUseByok(newSettings.useByok);
-
       await setStorage("backendUrl", newSettings.backendUrl);
-      await setStorage("byokApiKey", newSettings.byokApiKey);
-      await setStorage("useByok", newSettings.useByok);
 
       setIsSettingsOpen(false);
       showToast("Settings saved.");
@@ -208,26 +226,29 @@ export function useAlphaState() {
     [showToast]
   );
 
+  // Opens the website's login page in a new tab; the website relays the
+  // bearer token + profile back via chrome.runtime.onMessageExternal
+  // (service-worker.ts), which the chrome.storage.onChanged listener above
+  // picks up to flip authStatus without needing the side panel reopened.
   const signInGoogle = useCallback(async () => {
-    showToast("Google OAuth is being configured for development.");
-  }, [showToast]);
-
-  const signInGuest = useCallback(async () => {
-    const guestUser: UserProfile = {
-      id: "trader_dev",
-      email: "trader@alpha.trade",
-      name: "Alpha Trader",
-      avatarUrl: null,
-      plan: "FREE",
-      createdAt: new Date().toISOString(),
-    };
-    setUser(guestUser);
-    await setStorage("userProfile", guestUser);
-    showToast("Active as Alpha Trader");
-  }, [showToast]);
+    await chrome.tabs.create({ url: `${ALPHA_WEB_ORIGIN}/login?source=extension` });
+  }, []);
 
   const signOut = useCallback(async () => {
+    const token = await getStorage("authToken");
+
+    if (token) {
+      const storedUrl = await getStorage("backendUrl");
+      const url = (storedUrl || "http://localhost:3001").replace(/\/$/, "");
+      fetch(`${url}/api/auth/sign-out`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+      }).catch(() => {});
+    }
+
     setUser(null);
+    setAuthStatus("unauthenticated");
+    await setStorage("authToken", null);
     await setStorage("userProfile", null);
     showToast("Signed out.");
   }, [showToast]);
@@ -243,8 +264,7 @@ export function useAlphaState() {
     user,
     usage,
     backendUrl,
-    byokApiKey,
-    useByok,
+    authStatus,
     toasts,
     triggerScan,
     sendMessage,
@@ -252,7 +272,6 @@ export function useAlphaState() {
     closeSettings,
     saveSettings,
     signInGoogle,
-    signInGuest,
     signOut,
     showToast,
   };

@@ -2,6 +2,11 @@
  * Alpha Service Worker (Manifest V3)
  * Handles side panel opening behavior and high-res tab viewport capture.
  */
+import type { UserProfile } from "@alpha/shared";
+
+// Exact origin only — matches manifest.json's externally_connectable entry.
+// Update alongside it and web/public/js/config.js's API_ORIGIN before shipping.
+const ALPHA_WEB_ORIGIN = "http://localhost:5510";
 
 // Enable side panel to open on extension action click
 chrome.runtime.onInstalled.addListener(() => {
@@ -88,5 +93,53 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     })();
 
     return true; // Keep message channel open for async sendResponse
+  }
+});
+
+/**
+ * Messages from the Alpha website (web/public/js/*.js), scoped to the auth
+ * handoff and the tab-closing request that follows a fresh sign-in.
+ */
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  if (!message || typeof message !== "object") return;
+
+  if (sender.origin !== ALPHA_WEB_ORIGIN) {
+    console.warn("Rejected message from untrusted origin:", sender.origin);
+    sendResponse({ ok: false });
+    return;
+  }
+
+  if (message.type === "ALPHA_AUTH_SUCCESS") {
+    // This is the extension's only credential — it has no cookie jar, so it
+    // must survive a browser restart, unlike a short-lived token that could
+    // be re-derived from something else (see AGENTS.md §2a).
+    const token = message.token as string | undefined;
+    const user = message.user as UserProfile | undefined;
+
+    if (!token || !user) {
+      sendResponse({ ok: false });
+      return;
+    }
+
+    chrome.storage.local.set({ authToken: token, userProfile: user }).then(
+      () => sendResponse({ ok: true }),
+      (err) => {
+        console.error("Failed to store auth handoff:", err);
+        sendResponse({ ok: false });
+      }
+    );
+
+    return true; // Keep message channel open for async sendResponse
+  }
+
+  if (message.type === "ALPHA_CLOSE_TAB") {
+    // window.close() is blocked by Chrome for tabs a page didn't open
+    // itself, so the page asks the extension to close it instead.
+    const tabId = sender.tab?.id;
+    if (tabId !== undefined) {
+      chrome.tabs.remove(tabId).catch((err) => console.warn("Failed to close tab:", err));
+    }
+    sendResponse({ ok: true });
+    return;
   }
 });

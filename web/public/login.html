@@ -17,16 +17,11 @@
         <span class="text-base font-bold tracking-tight text-white">Alpha</span>
         <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/50 font-mono font-medium">SWING AI</span>
       </a>
-      <nav class="hidden sm:flex items-center gap-6 text-sm">
-        <a href="/" data-nav-link="index" class="text-slate-400 hover:text-slate-200 transition-colors">Home</a>
-        <a href="/privacy" data-nav-link="privacy" class="text-slate-400 hover:text-slate-200 transition-colors">Privacy</a>
-        <a href="/terms" data-nav-link="terms" class="text-slate-400 hover:text-slate-200 transition-colors">Terms</a>
-      </nav>
     </div>
   </header>
 
-  <main class="min-h-[calc(100vh-73px)] flex items-center justify-center px-4 py-16">
-    <div class="w-full max-w-sm glass-panel rounded-2xl p-7 animate-fade-in">
+  <main class="flex items-center justify-center px-4 py-16">
+    <div id="login-card" hidden class="w-full max-w-sm glass-panel rounded-2xl p-7 animate-fade-in">
       <div class="text-center mb-6">
         <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-accent-glow p-1 mx-auto mb-4">
           <span class="font-bold text-lg text-slate-950 font-mono tracking-tighter">α</span>
@@ -64,34 +59,17 @@
     </div>
   </main>
 
-  <script src="js/config.js"></script>
-  <script src="js/nav.js" defer></script>
-  <script type="module">
-    import { createAuthClient } from "https://esm.sh/@neondatabase/auth@0.5.0-beta";
+  <footer class="border-t border-slate-800/60">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <span>&copy; 2026 Alpha</span>
+      <div class="flex items-center gap-4">
+        <a href="/privacy" class="hover:text-slate-300 transition-colors">Privacy</a>
+        <a href="/terms" class="hover:text-slate-300 transition-colors">Terms</a>
+      </div>
+    </div>
+  </footer>
 
-    const params = new URLSearchParams(location.search);
-    const source = params.get("source") === "extension" ? "extension" : undefined;
-
-    if (params.get("error")) {
-      document.getElementById("login-error").hidden = false;
-    }
-
-    const authClient = createAuthClient(NEON_AUTH_URL);
-    const btn = document.getElementById("google-signin-btn");
-
-    btn.addEventListener("click", async () => {
-      btn.disabled = true;
-      try {
-        const callbackURL = new URL("/auth-complete", location.origin);
-        if (source) callbackURL.searchParams.set("source", source);
-
-        await authClient.signIn.social({ provider: "google", callbackURL: callbackURL.toString() });
-      } catch (err) {
-        console.error("Google sign-in failed:", err);
-        document.getElementById("login-error").hidden = false;
-        btn.disabled = false;
-      }
-    });
-  </script>
+  <script type="module" src="js/nav.js"></script>
+  <script type="module" src="js/login.js"></script>
 </body>
 </html>

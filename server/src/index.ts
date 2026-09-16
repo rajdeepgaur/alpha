@@ -1,16 +1,14 @@
 import Fastify, { FastifyError } from "fastify";
 import cors from "@fastify/cors";
 import sensible from "@fastify/sensible";
-import cookie from "@fastify/cookie";
-import rateLimit from "@fastify/rate-limit";
 import { env } from "./config/env.js";
 import { analyzeRoute } from "./routes/analyze.route.js";
 import { chatRoute } from "./routes/chat.route.js";
 import { authRoute } from "./routes/auth.route.js";
 import { userRoute } from "./routes/user.route.js";
+import { ALPHA_EXTENSION_ID } from "./lib/auth.js";
 
-// Fixed extension ID derived from extension/.secrets/extension-key.pem (see AGENTS.md).
-const ALPHA_EXTENSION_ORIGIN = "chrome-extension://akbfcmllndjdgjddphoemchomhpjmflh";
+const ALPHA_EXTENSION_ORIGIN = `chrome-extension://${ALPHA_EXTENSION_ID}`;
 
 /**
  * Instantiate Fastify Application Server
@@ -24,9 +22,6 @@ const server = Fastify({
 
 // Register Sensible Fastify utilities
 await server.register(sensible);
-
-// Cookie support (parses/signs the httpOnly refresh-token cookie for the website)
-await server.register(cookie);
 
 // Configure CORS for the Alpha website and the Alpha Chrome extension only
 await server.register(cors, {
@@ -64,7 +59,11 @@ await server.register(cors, {
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "x-session-token"]
+  allowedHeaders: ["Content-Type", "Authorization"],
+  // Lets browser JS read Better Auth's bearer-token handoff header across the
+  // website↔API subdomain boundary — without this it's invisible to fetch()
+  // even though it's present in the raw network response (see AGENTS.md §2a).
+  exposedHeaders: ["set-auth-token"]
 });
 
 // Health check endpoints
@@ -86,15 +85,11 @@ server.get("/api/v1/health", async () => {
   };
 });
 
+// Better Auth's own basePath ("/api/auth") is mounted at the root, not under
+// /api/v1 — its own built-in rate limiting covers these endpoints.
+await server.register(authRoute);
+
 // Register API v1 Route Handlers
-await server.register(
-  async (instance) => {
-    // Rate-limit the auth endpoints specifically — generous but real per-IP limits.
-    await instance.register(rateLimit, { max: 20, timeWindow: "1 minute" });
-    await instance.register(authRoute);
-  },
-  { prefix: "/api/v1" }
-);
 await server.register(analyzeRoute, { prefix: "/api/v1" });
 await server.register(chatRoute, { prefix: "/api/v1" });
 await server.register(userRoute, { prefix: "/api/v1" });

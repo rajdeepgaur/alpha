@@ -2,9 +2,10 @@ import { FastifyPluginAsync } from "fastify";
 import { ChatRequestSchema } from "@alpha/shared";
 import { processBase64Image, ProcessedImage } from "../services/image-processor.js";
 import { aiGateway } from "../services/ai-gateway.js";
+import { authenticate } from "../middleware/auth.js";
 
 export const chatRoute: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/chat", async (request, reply) => {
+  fastify.post("/chat", { preHandler: [authenticate] }, async (request, reply) => {
     // 1. Validate chat request body
     const parseResult = ChatRequestSchema.safeParse(request.body);
     if (!parseResult.success) {

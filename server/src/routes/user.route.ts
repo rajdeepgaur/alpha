@@ -18,13 +18,13 @@ export const userRoute: FastifyPluginAsync = async (fastify) => {
 
   fastify.get("/user/usage", { preHandler: [authenticate] }, async (request, reply) => {
     const user = request.user!;
-    const entitlement = await getEntitlement(user.sub);
+    const entitlement = await getEntitlement(user.id);
     const today = new Date().toISOString().slice(0, 10);
 
     const [row] = await db
       .select({ scanCount: dailyUsage.scanCount })
       .from(dailyUsage)
-      .where(and(eq(dailyUsage.userId, user.sub), eq(dailyUsage.date, today)))
+      .where(and(eq(dailyUsage.userId, user.id), eq(dailyUsage.date, today)))
       .limit(1);
 
     const scanCount = row?.scanCount ?? 0;
@@ -34,7 +34,7 @@ export const userRoute: FastifyPluginAsync = async (fastify) => {
       entitlement.dailyScanLimit === null ? UNLIMITED_SENTINEL : Math.max(0, entitlement.dailyScanLimit - scanCount);
 
     const usage: UsageStatus = {
-      userId: user.sub,
+      userId: user.id,
       date: today,
       scanCount,
       maxDailyScans,

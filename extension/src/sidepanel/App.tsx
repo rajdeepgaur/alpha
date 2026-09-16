@@ -10,6 +10,7 @@ import { ConfluenceList } from "./components/ConfluenceList";
 import { EmptyState } from "./components/EmptyState";
 import { ChatBox } from "./components/ChatBox";
 import { SettingsModal } from "./components/SettingsModal";
+import { SignInGate } from "./components/SignInGate";
 import { Toast } from "./components/Toast";
 
 export const App: FunctionalComponent = () => {
@@ -23,8 +24,7 @@ export const App: FunctionalComponent = () => {
     user,
     usage,
     backendUrl,
-    byokApiKey,
-    useByok,
+    authStatus,
     toasts,
     triggerScan,
     sendMessage,
@@ -32,12 +32,20 @@ export const App: FunctionalComponent = () => {
     closeSettings,
     saveSettings,
     signInGoogle,
-    signInGuest,
     signOut,
     showToast,
   } = useAlphaState();
 
   const isScanning = viewState === "scanning";
+
+  if (authStatus !== "authenticated") {
+    return (
+      <div className="flex flex-col h-screen overflow-hidden bg-[#080c14] text-slate-100">
+        <SignInGate onSignInGoogle={signInGoogle} />
+        <Toast toasts={toasts} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-[#080c14] text-slate-100">
@@ -153,10 +161,6 @@ export const App: FunctionalComponent = () => {
           user={user}
           usage={usage}
           backendUrl={backendUrl}
-          byokApiKey={byokApiKey}
-          useByok={useByok}
-          onSignInGoogle={signInGoogle}
-          onSignInGuest={signInGuest}
           onSignOut={signOut}
           onSaveSettings={saveSettings}
           onClose={closeSettings}

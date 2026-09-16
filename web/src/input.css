@@ -10,6 +10,15 @@
     padding: 0;
     width: 100%;
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Pins the footer to the bottom of the viewport on short pages, without
+     forcing it to sit at the very bottom of a page whose content is
+     naturally taller than the viewport. */
+  body > main {
+    flex: 1 0 auto;
   }
 }
 

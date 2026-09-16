@@ -1,3 +1,7 @@
+import { authClient } from "./auth-client.js";
+import { authedFetch } from "./api.js";
+import { ALPHA_EXTENSION_ID } from "./config.js";
+
 (function () {
   var avatarEl = document.getElementById("profile-avatar");
   var nameEl = document.getElementById("profile-name");
@@ -73,19 +77,49 @@
 
   if (signOutBtn) {
     signOutBtn.addEventListener("click", async function () {
-      // Revoke Alpha's own refresh token AND end the underlying Neon session —
-      // without the latter, Neon's session cookie stays valid and the next
-      // signIn.social() call (even for a different person on a shared machine)
-      // short-circuits straight back in without ever reaching Google.
-      var revokeAlpha = fetch(API_ORIGIN + "/api/v1/auth/revoke", { method: "POST", credentials: "include" }).catch(function () {});
-      var signOutNeon = import("https://esm.sh/@neondatabase/auth@0.5.0-beta")
-        .then(function (mod) {
-          return mod.createAuthClient(NEON_AUTH_URL).signOut();
-        })
-        .catch(function () {});
-
-      await Promise.all([revokeAlpha, signOutNeon]);
+      // One auth system now — one call ends the session server-side.
+      await authClient.signOut().catch(function () {});
       location.href = "/";
     });
   }
+
+  // Landed here from the extension's sign-in flow (auth-complete.js) — this
+  // tab's only job was to authenticate, so offer to close it automatically.
+  (function setupExtensionClosePopup() {
+    var params = new URLSearchParams(location.search);
+    if (params.get("source") !== "extension") return;
+
+    // Clean the query param so a reload doesn't re-trigger this.
+    history.replaceState(null, "", location.pathname);
+
+    var popup = document.getElementById("extension-close-notice");
+    var countdownEl = document.getElementById("close-countdown");
+    var stayBtn = document.getElementById("stay-here-btn");
+    if (!popup || !countdownEl || !stayBtn) return;
+
+    var CLOSE_AFTER_SECONDS = 4;
+    var remaining = CLOSE_AFTER_SECONDS;
+
+    popup.hidden = false;
+    countdownEl.textContent = String(remaining);
+
+    var intervalId = setInterval(function () {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(intervalId);
+        // window.close() is blocked by Chrome for tabs a page didn't open
+        // itself — chrome.tabs.remove() via the extension is the reliable path.
+        if (window.chrome && window.chrome.runtime && window.chrome.runtime.sendMessage) {
+          window.chrome.runtime.sendMessage(ALPHA_EXTENSION_ID, { type: "ALPHA_CLOSE_TAB" });
+        }
+        return;
+      }
+      countdownEl.textContent = String(remaining);
+    }, 1000);
+
+    stayBtn.addEventListener("click", function () {
+      clearInterval(intervalId);
+      popup.hidden = true;
+    });
+  })();
 })();

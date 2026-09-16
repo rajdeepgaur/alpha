@@ -1,7 +1,22 @@
-import { createAuthClient } from "https://esm.sh/@neondatabase/auth@0.5.0-beta";
+import { authClient } from "./auth-client.js";
+import { API_ORIGIN, ALPHA_EXTENSION_ID } from "./config.js";
 
-// Fixed extension ID derived from extension/.secrets/extension-key.pem (see AGENTS.md).
-const ALPHA_EXTENSION_ID = "akbfcmllndjdgjddphoemchomhpjmflh";
+function sendToExtension(message) {
+  return new Promise(function (resolve) {
+    if (!(window.chrome && window.chrome.runtime && window.chrome.runtime.sendMessage)) {
+      resolve(false);
+      return;
+    }
+    window.chrome.runtime.sendMessage(ALPHA_EXTENSION_ID, message, function () {
+      if (window.chrome.runtime.lastError) {
+        console.warn("Extension message failed:", window.chrome.runtime.lastError.message);
+        resolve(false);
+        return;
+      }
+      resolve(true);
+    });
+  });
+}
 
 (async function () {
   const statusEl = document.getElementById("status-text");
@@ -14,53 +29,42 @@ const ALPHA_EXTENSION_ID = "akbfcmllndjdgjddphoemchomhpjmflh";
   }
 
   try {
-    const authClient = createAuthClient(NEON_AUTH_URL);
+    // The OAuth callback already set our session cookie by the time this page
+    // loads — no exchange step needed. NOTE: the `session.token` field in this
+    // response BODY (not the `set-auth-token` response header) is what
+    // reliably carries the bearer credential here — verified empirically: the
+    // bearer plugin only emits that header on responses that themselves also
+    // set a fresh session cookie, which a plain getSession() read does not do.
+    // The bare body token is independently valid as a Bearer credential (the
+    // plugin re-signs unsigned tokens server-side before verifying).
     const { data } = await authClient.getSession();
-    const neonToken = data && data.session && data.session.token;
-    if (!neonToken) return fail();
-
-    const res = await fetch(API_ORIGIN + "/api/v1/auth/exchange", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ neonToken: neonToken, source: source })
-    });
-
-    if (!res.ok) return fail();
-
-    const result = await res.json();
-
-    // Safe to scrub Neon's redirect params now that the exchange has already
-    // succeeded — getSession() above evidently does depend on the full URL
-    // being intact at call time, so this must run after, not before.
-    if (location.search) history.replaceState(null, "", location.pathname);
+    if (!data) return fail();
 
     if (source === "extension") {
-      if (window.chrome && window.chrome.runtime && window.chrome.runtime.sendMessage) {
-        window.chrome.runtime.sendMessage(
-          ALPHA_EXTENSION_ID,
-          {
-            type: "ALPHA_AUTH_SUCCESS",
-            accessToken: result.accessToken,
-            refreshToken: result.refreshToken,
-            user: result.user
-          },
-          function () {
-            if (window.chrome.runtime.lastError) {
-              console.warn("Extension handoff failed:", window.chrome.runtime.lastError.message);
-            }
-            if (statusEl) statusEl.textContent = "Signed in. You can return to the extension.";
-          }
-        );
-      } else {
-        if (statusEl) statusEl.textContent = "Signed in. You can return to the extension.";
-      }
+      const token = data.session.token;
+
+      // Better Auth's own `user` object doesn't match the extension's
+      // UserProfile shape (image vs. avatarUrl, no plan) — fetch our
+      // already-mapped profile instead of hand-mapping fields a second time.
+      const profileRes = await fetch(API_ORIGIN + "/api/v1/user/me", {
+        headers: { Authorization: "Bearer " + token }
+      });
+      if (!profileRes.ok) return fail();
+      const profile = await profileRes.json();
+
+      // Wait for the handoff to land before navigating away, so an in-flight
+      // message isn't cut short by this tab's own redirect.
+      await sendToExtension({ type: "ALPHA_AUTH_SUCCESS", token: token, user: profile });
+
+      // Land on the profile page like any other sign-in; profile.js shows the
+      // "closing this tab" popup when it sees ?source=extension.
+      location.replace("/profile?source=extension");
       return;
     }
 
     location.replace("/profile");
   } catch (err) {
-    console.error("Sign-in exchange failed:", err);
+    console.error("Sign-in completion failed:", err);
     fail();
   }
 })();

@@ -1,13 +1,18 @@
-// Active-nav-link highlighting only — no auth logic in 2a.
-(function () {
-  var path = location.pathname.replace(/\/$/, "");
-  var currentPage = path === "" ? "index" : path.split("/").pop();
+import { authClient } from "./auth-client.js";
 
-  document.querySelectorAll("[data-nav-link]").forEach(function (link) {
-    var target = link.getAttribute("data-nav-link");
-    if (target === currentPage) {
-      link.classList.add("text-cyan-400");
-      link.classList.remove("text-slate-400");
-    }
+// Swap the header's Sign In CTA for a Profile link when already signed in.
+// Guarded on the button's presence so this only runs (and only makes the
+// session check) on pages that actually have it.
+(async function () {
+  var authBtn = document.getElementById("header-auth-btn");
+  if (!authBtn) return;
+
+  var { data } = await authClient.getSession().catch(function () {
+    return { data: null };
   });
+
+  if (data) {
+    authBtn.textContent = "Profile";
+    authBtn.href = "/profile";
+  }
 })();

@@ -41,8 +41,8 @@ export async function checkAndIncrementQuota(userId: string, dailyScanLimit: num
 
 export async function quotaGuard(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   const user = request.user!;
-  const entitlement = await getEntitlement(user.sub);
-  const allowed = await checkAndIncrementQuota(user.sub, entitlement.dailyScanLimit);
+  const entitlement = await getEntitlement(user.id);
+  const allowed = await checkAndIncrementQuota(user.id, entitlement.dailyScanLimit);
 
   if (!allowed) {
     reply.code(429).send({

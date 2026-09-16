@@ -16,15 +16,10 @@
         <span class="text-base font-bold tracking-tight text-white">Alpha</span>
         <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/50 font-mono font-medium">SWING AI</span>
       </a>
-      <nav class="hidden sm:flex items-center gap-6 text-sm">
-        <a href="/" data-nav-link="index" class="text-slate-400 hover:text-slate-200 transition-colors">Home</a>
-        <a href="/privacy" data-nav-link="privacy" class="text-slate-400 hover:text-slate-200 transition-colors">Privacy</a>
-        <a href="/terms" data-nav-link="terms" class="text-slate-400 hover:text-slate-200 transition-colors">Terms</a>
-      </nav>
     </div>
   </header>
 
-  <main class="max-w-lg mx-auto px-4 sm:px-6 py-14">
+  <main class="w-full max-w-lg mx-auto px-4 sm:px-6 py-14">
     <div class="glass-panel rounded-2xl p-6 animate-fade-in">
       <div class="flex items-center gap-3.5 pb-5 border-b border-slate-800/80">
         <div id="profile-avatar" class="w-14 h-14 rounded-full bg-slate-800 animate-pulse shrink-0 flex items-center justify-center text-cyan-300 font-bold text-lg overflow-hidden"></div>
@@ -61,11 +56,26 @@
         </button>
       </div>
     </div>
+
+    <p id="extension-close-notice" hidden class="mt-4 text-center text-xs text-slate-400">
+      Signed in successfully. Closing this tab in <span id="close-countdown" class="font-mono text-slate-300">4</span>s.
+      <button id="stay-here-btn" type="button" class="text-cyan-400 hover:text-cyan-300 underline underline-offset-2">
+        Stay here
+      </button>
+    </p>
   </main>
 
-  <script src="js/config.js"></script>
-  <script src="js/nav.js" defer></script>
-  <script src="js/api.js"></script>
-  <script src="js/profile.js"></script>
+  <footer class="border-t border-slate-800/60">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <span>&copy; 2026 Alpha</span>
+      <div class="flex items-center gap-4">
+        <a href="/privacy" class="hover:text-slate-300 transition-colors">Privacy</a>
+        <a href="/terms" class="hover:text-slate-300 transition-colors">Terms</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/nav.js"></script>
+  <script type="module" src="js/profile.js"></script>
 </body>
 </html>

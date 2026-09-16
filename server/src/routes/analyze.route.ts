@@ -2,9 +2,11 @@ import { FastifyPluginAsync } from "fastify";
 import { AnalyzeRequestSchema } from "@alpha/shared";
 import { processBase64Image } from "../services/image-processor.js";
 import { aiGateway } from "../services/ai-gateway.js";
+import { authenticate } from "../middleware/auth.js";
+import { quotaGuard } from "../middleware/quota.js";
 
 export const analyzeRoute: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/analyze", async (request, reply) => {
+  fastify.post("/analyze", { preHandler: [authenticate, quotaGuard] }, async (request, reply) => {
     // 1. Validate incoming request body
     const parseResult = AnalyzeRequestSchema.safeParse(request.body);
     if (!parseResult.success) {
