@@ -8,8 +8,6 @@ export interface StorageData {
   userProfile?: UserProfile | null;
   usageStatus?: UsageStatus | null;
   backendUrl?: string;
-  byokApiKey?: string;
-  useByok?: boolean;
   lastAnalysis?: AnalysisResponse | null;
   lastCapturedImage?: string | null;
   chatHistory?: ChatMessage[];
@@ -27,8 +25,6 @@ const DEFAULT_STORAGE: StorageData = {
     isPro: false,
   },
   backendUrl: "http://localhost:3001",
-  byokApiKey: "",
-  useByok: false,
   lastAnalysis: null,
   lastCapturedImage: null,
   chatHistory: [],

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Alpha</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="sticky top-0 z-30 bg-[#080c14]/90 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-accent-glow p-1">
+          <span class="font-bold text-sm text-slate-950 font-mono tracking-tighter">α</span>
+        </div>
+        <span class="text-base font-bold tracking-tight text-white">Alpha</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/50 font-mono font-medium">SWING AI</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="w-full max-w-3xl mx-auto px-4 sm:px-6 py-14">
+    <h1 class="text-3xl font-bold text-white mb-2">Privacy Policy</h1>
+    <p class="text-xs text-slate-500 font-mono mb-8">Last updated: September 2026</p>
+
+    <div class="glass-panel rounded-2xl p-5 mb-8 border border-amber-800/40">
+      <p class="text-sm text-amber-300 leading-relaxed">
+        <strong>Draft notice:</strong> this policy is a starter draft describing what Alpha actually collects and does
+        today. It has not been reviewed by a lawyer and should not be treated as legally sufficient for a public launch.
+        Have qualified counsel review and finalize it before Alpha is made publicly available.
+      </p>
+    </div>
+
+    <div class="space-y-8 text-sm text-slate-400 leading-relaxed">
+      <section>
+        <h2 class="text-base font-bold text-slate-100 mb-2">1. Information we collect</h2>
+        <p class="mb-2">When you sign in with Google, we receive and store your name, email address, and profile
+          avatar URL from your Google account via Neon's managed authentication service. We do not receive your
+          Google password.</p>
+        <p>When you scan a chart, the Alpha browser extension captures a screenshot of your active browser tab and
+          sends it to our backend for analysis. That screenshot is forwarded to Google's Gemini API to generate a
+          technical analysis response. Screenshots are not retained beyond what is needed to service the request and
+          populate your scan history; the resulting scan record (asset, timeframe, verdict, and trade setup — not the
+          raw image) is stored against your account.</p>
+      </section>
+
+      <section>
+        <h2 class="text-base font-bold text-slate-100 mb-2">2. How we use your information</h2>
+        <p>We use your account and usage data to authenticate you, enforce daily scan quotas, show your scan history,
+          and operate and improve Alpha. We do not use your chart screenshots or scan history to train third-party
+          models beyond what Google's Gemini API terms govern for API-submitted content.</p>
+      </section>
+
+      <section>
+        <h2 class="text-base font-bold text-slate-100 mb-2">3. Where your data is stored</h2>
+        <p>Account records, subscription/plan status, daily usage counters, and scan history are stored in our Neon
+          Serverless PostgreSQL database. Authentication itself is handled by Neon's managed Better Auth service.</p>
+      </section>
+
+      <section>
+        <h2 class="text-base font-bold text-slate-100 mb-2">4. Cookies &amp; local storage</h2>
+        <p>The Alpha website and extension use browser local storage (and, briefly during sign-in, a session cookie
+          set by Neon's authentication flow) to keep you signed in. We do not use advertising or third-party tracking
+          cookies.</p>
+      </section>
+
+      <section>
+        <h2 class="text-base font-bold text-slate-100 mb-2">5. Data sharing</h2>
+        <p>We do not sell your personal data to third parties. Your chart screenshots are shared with Google's Gemini
+          API solely to generate your analysis. We may disclose information if required by law.</p>
+      </section>
+
+      <section>
+        <h2 class="text-base font-bold text-slate-100 mb-2">6. Your rights</h2>
+        <p>You may request deletion of your account and associated data at any time by contacting us (see below). We
+          will remove your account records, usage history, and scan history from our database, subject to any
+          retention required by law.</p>
+      </section>
+
+      <section>
+        <h2 class="text-base font-bold text-slate-100 mb-2">7. Not financial advice</h2>
+        <p>Alpha provides technical analysis for informational purposes only and is not financial advice. Trading
+          involves risk, and you are solely responsible for your own trading decisions.</p>
+      </section>
+
+      <section>
+        <h2 class="text-base font-bold text-slate-100 mb-2">8. Contact</h2>
+        <p>Questions about this policy or a data deletion request can be sent to
+          <span class="text-slate-300 font-mono">privacy@alpha.trade</span> (placeholder — update before launch).</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="border-t border-slate-800/60">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <span>&copy; 2026 Alpha</span>
+      <div class="flex items-center gap-4">
+        <a href="/privacy" class="hover:text-slate-300 transition-colors">Privacy</a>
+        <a href="/terms" class="hover:text-slate-300 transition-colors">Terms</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/nav.js"></script>
+</body>
+</html>

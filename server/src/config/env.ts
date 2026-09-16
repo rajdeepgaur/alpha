@@ -12,13 +12,12 @@ const EnvSchema = z.object({
     .pipe(z.number().positive()),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   GEMINI_API_KEY: z.string().default(""),
-  DATABASE_URL: z.string().optional(),
-  NEON_AUTH_URL: z.string().optional(),
-  JWT_SECRET: z.string().optional(),
-  ALLOW_ANONYMOUS_DEV: z
-    .string()
-    .default("true")
-    .transform((val) => val === "true" || val === "1")
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
+  BETTER_AUTH_URL: z.string().min(1, "BETTER_AUTH_URL is required"),
+  GOOGLE_CLIENT_ID: z.string().min(1, "GOOGLE_CLIENT_ID is required"),
+  GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
+  WEB_ORIGIN: z.string().min(1, "WEB_ORIGIN is required")
 });
 
 const parsed = EnvSchema.safeParse(process.env);

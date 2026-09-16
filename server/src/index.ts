@@ -4,6 +4,11 @@ import sensible from "@fastify/sensible";
 import { env } from "./config/env.js";
 import { analyzeRoute } from "./routes/analyze.route.js";
 import { chatRoute } from "./routes/chat.route.js";
+import { authRoute } from "./routes/auth.route.js";
+import { userRoute } from "./routes/user.route.js";
+import { ALPHA_EXTENSION_ID } from "./lib/auth.js";
+
+const ALPHA_EXTENSION_ORIGIN = `chrome-extension://${ALPHA_EXTENSION_ID}`;
 
 /**
  * Instantiate Fastify Application Server
@@ -18,7 +23,7 @@ const server = Fastify({
 // Register Sensible Fastify utilities
 await server.register(sensible);
 
-// Configure CORS for Chrome Extension and Localhost
+// Configure CORS for the Alpha website and the Alpha Chrome extension only
 await server.register(cors, {
   origin: (origin, cb) => {
     // Allow requests with no origin (like mobile apps, curl, service workers)
@@ -27,8 +32,14 @@ await server.register(cors, {
       return;
     }
 
-    // Allow Chrome Extension origins
-    if (origin.startsWith("chrome-extension://")) {
+    // Allow Alpha's exact Chrome extension origin only (not any chrome-extension://)
+    if (origin === ALPHA_EXTENSION_ORIGIN) {
+      cb(null, true);
+      return;
+    }
+
+    // Allow the deployed Alpha website origin
+    if (origin === env.WEB_ORIGIN) {
       cb(null, true);
       return;
     }
@@ -44,17 +55,15 @@ await server.register(cors, {
       return;
     }
 
-    // In development mode, allow all origins
-    if (env.NODE_ENV === "development") {
-      cb(null, true);
-      return;
-    }
-
     cb(new Error("Not allowed by CORS"), false);
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "x-session-token"]
+  allowedHeaders: ["Content-Type", "Authorization"],
+  // Lets browser JS read Better Auth's bearer-token handoff header across the
+  // website↔API subdomain boundary — without this it's invisible to fetch()
+  // even though it's present in the raw network response (see AGENTS.md §2a).
+  exposedHeaders: ["set-auth-token"]
 });
 
 // Health check endpoints
@@ -76,9 +85,14 @@ server.get("/api/v1/health", async () => {
   };
 });
 
+// Better Auth's own basePath ("/api/auth") is mounted at the root, not under
+// /api/v1 — its own built-in rate limiting covers these endpoints.
+await server.register(authRoute);
+
 // Register API v1 Route Handlers
 await server.register(analyzeRoute, { prefix: "/api/v1" });
 await server.register(chatRoute, { prefix: "/api/v1" });
+await server.register(userRoute, { prefix: "/api/v1" });
 
 // Global Error Handler
 server.setErrorHandler((error: FastifyError, _request, reply) => {
