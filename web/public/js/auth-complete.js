@@ -1,22 +1,6 @@
 import { authClient } from "./auth-client.js";
-import { API_ORIGIN, ALPHA_EXTENSION_ID } from "./config.js";
-
-function sendToExtension(message) {
-  return new Promise(function (resolve) {
-    if (!(window.chrome && window.chrome.runtime && window.chrome.runtime.sendMessage)) {
-      resolve(false);
-      return;
-    }
-    window.chrome.runtime.sendMessage(ALPHA_EXTENSION_ID, message, function () {
-      if (window.chrome.runtime.lastError) {
-        console.warn("Extension message failed:", window.chrome.runtime.lastError.message);
-        resolve(false);
-        return;
-      }
-      resolve(true);
-    });
-  });
-}
+import { API_ORIGIN } from "./config.js";
+import { sendToExtension } from "./extension-bridge.js";
 
 (async function () {
   const statusEl = document.getElementById("status-text");
@@ -40,15 +24,17 @@ function sendToExtension(message) {
     const { data } = await authClient.getSession();
     if (!data) return fail();
 
-    if (source === "extension") {
-      const token = data.session.token;
+    const token = data.session.token;
 
-      // Better Auth's own `user` object doesn't match the extension's
-      // UserProfile shape (image vs. avatarUrl, no plan) — fetch our
-      // already-mapped profile instead of hand-mapping fields a second time.
-      const profileRes = await fetch(API_ORIGIN + "/api/v1/user/me", {
-        headers: { Authorization: "Bearer " + token }
-      });
+    // Better Auth's own `user` object doesn't match the extension's
+    // UserProfile shape (image vs. avatarUrl, no plan) — fetch our
+    // already-mapped profile instead of hand-mapping fields a second time.
+    const profileRes = await fetch(API_ORIGIN + "/api/v1/user/me", {
+      headers: { Authorization: "Bearer " + token }
+    });
+
+    if (source === "extension") {
+      // The extension-initiated flow depends on this succeeding.
       if (!profileRes.ok) return fail();
       const profile = await profileRes.json();
 
@@ -60,6 +46,17 @@ function sendToExtension(message) {
       // "closing this tab" popup when it sees ?source=extension.
       location.replace("/profile?source=extension");
       return;
+    }
+
+    // Direct website login: sync the extension's local session too (fire-
+    // and-forget — a harmless no-op if the extension isn't installed), so
+    // signing in on the website doesn't leave the extension stuck asking to
+    // sign in again. Never blocks this page's own redirect.
+    if (profileRes.ok) {
+      profileRes
+        .json()
+        .then((profile) => sendToExtension({ type: "ALPHA_AUTH_SUCCESS", token: token, user: profile }))
+        .catch(() => {});
     }
 
     location.replace("/profile");
