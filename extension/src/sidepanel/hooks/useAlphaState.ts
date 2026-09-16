@@ -304,18 +304,32 @@ export function useAlphaState() {
 
   const signOut = useCallback(async () => {
     const token = await getStorage("authToken");
+    let revoked = true;
 
     if (token) {
-      const storedUrl = await getStorage("backendUrl");
-      const url = (storedUrl || "http://localhost:3001").replace(/\/$/, "");
-      fetch(`${url}/api/auth/sign-out`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
-      }).catch(() => {});
+      try {
+        const storedUrl = await getStorage("backendUrl");
+        const url = (storedUrl || "http://localhost:3001").replace(/\/$/, "");
+        const response = await fetch(`${url}/api/auth/sign-out`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+        });
+        revoked = response.ok;
+      } catch (err) {
+        // Network/server failure — the server-side session may still be
+        // live, so local state clears below but the toast must say so
+        // rather than falsely claiming the credential is dead.
+        console.error("Sign-out request failed:", err);
+        revoked = false;
+      }
     }
 
     await clearAuthedState();
-    showToast("Signed out.");
+    showToast(
+      revoked
+        ? "Signed out."
+        : "Signed out on this device, but couldn't confirm the server session was revoked — sign out again once you're back online."
+    );
   }, [clearAuthedState, showToast]);
 
   return {
