@@ -9,6 +9,7 @@ import {
   ChatRequest,
   ChatResponse,
   UsageStatus,
+  UserProfile,
 } from "@alpha/shared";
 import { getStorage, setStorage } from "../utils/storage";
 
@@ -108,6 +109,27 @@ export class ApiClient {
 
     const data: ChatResponse = await response.json();
     return data.reply;
+  }
+
+  /**
+   * Validates the cached bearer token against the server rather than
+   * trusting its mere presence in storage — it may have been revoked
+   * elsewhere (website sign-out, natural expiry) without this extension
+   * ever finding out. Returns `null` only on a definitive 401 (invalid
+   * token); throws on network/server errors so the caller can distinguish
+   * "actually signed out" from "couldn't check right now".
+   */
+  public async validateSession(): Promise<UserProfile | null> {
+    const backendUrl = await this.getBackendUrl();
+    const headers = await this.getHeaders();
+
+    const response = await fetch(`${backendUrl}/api/v1/user/me`, { headers });
+    if (response.status === 401) return null;
+    if (!response.ok) {
+      throw new Error(`Failed to validate session (${response.status})`);
+    }
+
+    return response.json();
   }
 
   /**

@@ -1,6 +1,6 @@
 import { authClient } from "./auth-client.js";
 import { authedFetch } from "./api.js";
-import { ALPHA_EXTENSION_ID } from "./config.js";
+import { sendToExtension } from "./extension-bridge.js";
 
 (function () {
   var avatarEl = document.getElementById("profile-avatar");
@@ -77,8 +77,14 @@ import { ALPHA_EXTENSION_ID } from "./config.js";
 
   if (signOutBtn) {
     signOutBtn.addEventListener("click", async function () {
-      // One auth system now — one call ends the session server-side.
-      await authClient.signOut().catch(function () {});
+      // One auth system now — one call ends the session server-side. Also
+      // push a sign-out sync to the extension (fire-and-forget — harmless
+      // no-op if it isn't installed) so it doesn't keep showing a signed-in
+      // state after the underlying session is gone.
+      await Promise.all([
+        authClient.signOut().catch(function () {}),
+        sendToExtension({ type: "ALPHA_SIGN_OUT" })
+      ]);
       location.href = "/";
     });
   }
@@ -109,9 +115,7 @@ import { ALPHA_EXTENSION_ID } from "./config.js";
         clearInterval(intervalId);
         // window.close() is blocked by Chrome for tabs a page didn't open
         // itself — chrome.tabs.remove() via the extension is the reliable path.
-        if (window.chrome && window.chrome.runtime && window.chrome.runtime.sendMessage) {
-          window.chrome.runtime.sendMessage(ALPHA_EXTENSION_ID, { type: "ALPHA_CLOSE_TAB" });
-        }
+        sendToExtension({ type: "ALPHA_CLOSE_TAB" });
         return;
       }
       countdownEl.textContent = String(remaining);

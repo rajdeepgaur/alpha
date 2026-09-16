@@ -132,6 +132,20 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     return true; // Keep message channel open for async sendResponse
   }
 
+  if (message.type === "ALPHA_SIGN_OUT") {
+    // Pushed the instant someone signs out on the website, so the extension
+    // doesn't keep showing a signed-in state until it next happens to
+    // validate the (now-revoked) token on its own.
+    chrome.storage.local.set({ authToken: null, userProfile: null }).then(
+      () => sendResponse({ ok: true }),
+      (err) => {
+        console.error("Failed to clear auth on sign-out sync:", err);
+        sendResponse({ ok: false });
+      }
+    );
+    return true; // Keep message channel open for async sendResponse
+  }
+
   if (message.type === "ALPHA_CLOSE_TAB") {
     // window.close() is blocked by Chrome for tabs a page didn't open
     // itself, so the page asks the extension to close it instead.

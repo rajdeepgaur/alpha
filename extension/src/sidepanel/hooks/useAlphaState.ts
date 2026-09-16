@@ -13,7 +13,7 @@ import { getAllStorage, getStorage, setStorage } from "../../utils/storage";
 import { captureActiveTab } from "../../utils/capture";
 import { apiClient } from "../../services/api-client";
 
-export type ViewState = "idle" | "scanning" | "analyzed" | "no-chart" | "error";
+export type ViewState = "idle" | "scanning" | "analyzed" | "no-chart" | "error" | "returning";
 export type AuthStatus = "checking" | "authenticated" | "unauthenticated";
 
 export interface ToastItem {
@@ -59,63 +59,126 @@ export function useAlphaState() {
     }, 2500);
   }, []);
 
+  // Decides the post-auth view: offer a choice instead of silently
+  // restoring a previous analysis (which may not even belong to whoever is
+  // signed in now — see the sign-out cleanup below).
+  const applyAuthenticatedView = useCallback((storedAnalysis: AnalysisResponse | null | undefined) => {
+    if (storedAnalysis && storedAnalysis.chartDetected) {
+      setAnalysis(storedAnalysis);
+      setViewState("returning");
+    } else {
+      setViewState("idle");
+    }
+  }, []);
+
+  // Resets in-memory state only — used when storage has already been
+  // cleared by something else (the sign-out sync handler in
+  // service-worker.ts, or clearAuthedState below), so this never re-writes
+  // storage and can't re-trigger the onChanged listener that called it.
+  const resetAuthedState = useCallback(() => {
+    setUser(null);
+    setAnalysis(null);
+    setCapturedImage(null);
+    setChatMessages([]);
+    setAuthStatus("unauthenticated");
+    setViewState("idle");
+  }, []);
+
+  // Clears everything tied to a specific signed-in identity — used both on
+  // an explicit sign-out and when the cached token turns out to be invalid.
+  // Also drops the cached analysis: it belongs to whichever account was
+  // signed in when it was captured, and showing it to a different account
+  // signing in later on the same browser would leak that scan's content.
+  const clearAuthedState = useCallback(async () => {
+    resetAuthedState();
+    await Promise.all([
+      setStorage("authToken", null),
+      setStorage("userProfile", null),
+      setStorage("lastAnalysis", null),
+      setStorage("lastCapturedImage", null),
+      setStorage("chatHistory", [])
+    ]);
+  }, [resetAuthedState]);
+
   // Hydrate persisted state on mount
   useEffect(() => {
     async function loadInitialState() {
       try {
         const storage = await getAllStorage();
-        if (storage.userProfile) setUser(storage.userProfile);
         if (storage.usageStatus) setUsage(storage.usageStatus);
         if (storage.backendUrl) setBackendUrl(storage.backendUrl);
+
+        if (!storage.authToken) {
+          setAuthStatus("unauthenticated");
+          setViewState("idle");
+          return;
+        }
+
+        // Validate the cached token against the server rather than trusting
+        // its mere presence — it may have been revoked elsewhere (website
+        // sign-out, natural expiry) without this extension ever finding out.
+        setAuthStatus("checking");
+
+        let profile: UserProfile | null;
+        try {
+          profile = await apiClient.validateSession();
+        } catch (err) {
+          // Couldn't confirm either way (network/server error, not a 401) —
+          // fall back to the cached profile rather than bouncing a possibly
+          // still-valid user to the sign-in screen.
+          console.error("Session validation failed (treating as offline):", err);
+          profile = storage.userProfile ?? null;
+        }
+
+        if (!profile) {
+          await clearAuthedState();
+          return;
+        }
+
+        setUser(profile);
+        await setStorage("userProfile", profile);
+        setAuthStatus("authenticated");
+
         if (storage.lastCapturedImage) setCapturedImage(storage.lastCapturedImage);
         if (storage.chatHistory) setChatMessages(storage.chatHistory);
+        applyAuthenticatedView(storage.lastAnalysis);
 
-        setAuthStatus(storage.authToken ? "authenticated" : "unauthenticated");
-
-        if (storage.lastAnalysis && storage.lastAnalysis.chartDetected) {
-          setAnalysis(storage.lastAnalysis);
-          setViewState("analyzed");
-        } else {
-          setViewState("idle");
-        }
-
-        // Refresh usage quota asynchronously
-        if (storage.authToken) {
-          apiClient
-            .fetchUsageStatus()
-            .then((freshUsage) => {
-              setUsage(freshUsage);
-            })
-            .catch(console.error);
-        }
+        apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
       } catch (err) {
         console.error("Failed to load initial state from storage:", err);
       }
     }
 
     loadInitialState();
-  }, []);
+  }, [applyAuthenticatedView, clearAuthedState]);
 
-  // React to the auth handoff arriving asynchronously from the service
-  // worker (chrome.runtime.onMessageExternal) while the side panel is open.
+  // React to auth events arriving asynchronously from the service worker
+  // (chrome.runtime.onMessageExternal) while the side panel is open — a
+  // fresh sign-in or sign-out relayed from the website.
   useEffect(() => {
     function handleStorageChange(changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) {
       if (areaName !== "local") return;
+      if (!("authToken" in changes)) return;
 
-      if ("authToken" in changes) {
-        setAuthStatus(changes.authToken.newValue ? "authenticated" : "unauthenticated");
-      }
-      if ("userProfile" in changes) {
-        setUser(changes.userProfile.newValue ?? null);
-        if (changes.userProfile.newValue) {
-          apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
-        }
+      if (changes.authToken.newValue) {
+        // Signed in (fresh handoff) — the accompanying userProfile change
+        // fires alongside this in the same batch.
+        const profile = changes.userProfile?.newValue as UserProfile | undefined;
+        setUser(profile ?? null);
+        setAuthStatus("authenticated");
+        getStorage("lastAnalysis").then(applyAuthenticatedView);
+        apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
+      } else {
+        // Storage is already cleared by whatever caused this — the website's
+        // sign-out sync push, or this extension's own signOut() below — so
+        // only the in-memory state needs resetting here.
+        resetAuthedState();
       }
     }
 
     chrome.storage.onChanged.addListener(handleStorageChange);
     return () => chrome.storage.onChanged.removeListener(handleStorageChange);
-  }, []);
+  }, [applyAuthenticatedView, resetAuthedState]);
 
   // Action: Trigger full high-DPI chart scan
   const triggerScan = useCallback(async () => {
@@ -234,6 +297,11 @@ export function useAlphaState() {
     await chrome.tabs.create({ url: `${ALPHA_WEB_ORIGIN}/login?source=extension` });
   }, []);
 
+  // Action: user picked "View Previous Analysis" from the returning chooser.
+  const viewPreviousAnalysis = useCallback(() => {
+    setViewState("analyzed");
+  }, []);
+
   const signOut = useCallback(async () => {
     const token = await getStorage("authToken");
 
@@ -246,12 +314,9 @@ export function useAlphaState() {
       }).catch(() => {});
     }
 
-    setUser(null);
-    setAuthStatus("unauthenticated");
-    await setStorage("authToken", null);
-    await setStorage("userProfile", null);
+    await clearAuthedState();
     showToast("Signed out.");
-  }, [showToast]);
+  }, [clearAuthedState, showToast]);
 
   return {
     viewState,
@@ -267,6 +332,7 @@ export function useAlphaState() {
     authStatus,
     toasts,
     triggerScan,
+    viewPreviousAnalysis,
     sendMessage,
     openSettings,
     closeSettings,
