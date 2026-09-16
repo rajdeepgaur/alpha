@@ -14,9 +14,10 @@
     "build:shared": "npm run build --workspace=shared",
     "build:extension": "npm run build --workspace=extension",
     "build:server": "npm run build --workspace=server",
-    "build:web": "npm run build:css --workspace=web",
+    "build:web": "npm run build --workspace=web",
     "dev:extension": "npm run dev --workspace=extension",
     "dev:server": "npm run dev --workspace=server",
+    "dev:web": "npm run dev --workspace=web",
     "lint": "npm run lint --workspaces"
   },
   "keywords": [
