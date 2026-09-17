@@ -5,7 +5,7 @@ import { dailyUsage, subscriptions } from "../db/schema.js";
 
 // No `subscriptions` row means FREE plan at this default — rows are only
 // created when a user actually upgrades.
-const FREE_DAILY_LIMIT = 2;
+const FREE_DAILY_LIMIT = 50;
 
 export interface Entitlement {
   plan: string;
