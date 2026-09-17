@@ -1,6 +1,6 @@
 /**
  * VerdictCard Component
- * Displays BUY / SELL / AVOID / INVALID_TIMEFRAME decision with confidence score and executive summary.
+ * Displays BUY / SELL / AVOID / WATCH / INVALID_TIMEFRAME decision with confidence score and executive summary.
  */
 import type { FunctionalComponent } from "preact";
 import {
@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   Clock,
   Check,
+  Eye,
   type LucideIcon,
 } from "lucide-preact";
 import type { Verdict } from "@alpha/shared";
@@ -81,6 +82,19 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       title: "NO SWING EDGE / CHOP",
       meterBg: "bg-amber-500",
       badgeLabel: "AVOID",
+    };
+  } else if (verdict === "WATCH") {
+    colorClasses = {
+      bg: "bg-gradient-to-b from-cyan-950/40 to-slate-900/90",
+      border: "border-cyan-500/30",
+      badgeBg: "bg-cyan-500/20",
+      badgeText: "text-cyan-300",
+      badgeBorder: "border-cyan-500/50",
+      glow: "glow-cyan",
+      icon: Eye,
+      title: "AWAITING CONFIRMATION",
+      meterBg: "bg-cyan-500",
+      badgeLabel: "WATCH",
     };
   } else if (verdict === "INVALID_TIMEFRAME") {
     colorClasses = {

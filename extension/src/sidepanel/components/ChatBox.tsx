@@ -143,6 +143,15 @@ function getTailoredQuickPrompts(analysis?: AnalysisResponse): string[] {
     ];
   }
 
+  if (analysis.verdict === "WATCH") {
+    return [
+      "What confirms the pullback is over?",
+      "How long do setups like this typically take to trigger?",
+      "What price alert should I set to catch entry?",
+      `How should I size the position once ${symbol} triggers?`,
+    ];
+  }
+
   if (analysis.verdict === "INVALID_TIMEFRAME") {
     return [
       `Why is ${tf} unsuitable for swing trading?`,
