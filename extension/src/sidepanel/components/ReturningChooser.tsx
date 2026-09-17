@@ -3,8 +3,10 @@
  * Shown when a signed-in user reopens the panel and a previous analysis is
  * cached — asks rather than silently restoring stale data.
  */
+import { useState } from "preact/hooks";
 import type { FunctionalComponent } from "preact";
-import { History, Crosshair } from "lucide-preact";
+import { History, Crosshair, ChevronDown } from "lucide-preact";
+import { ScanGuidelines } from "./ScanGuidelines";
 
 export interface ReturningChooserProps {
   asset?: string;
@@ -19,6 +21,8 @@ export const ReturningChooser: FunctionalComponent<ReturningChooserProps> = ({
   onViewPrevious,
   onScanNew,
 }) => {
+  const [guidelinesOpen, setGuidelinesOpen] = useState(false);
+
   return (
     <div className="glass-panel rounded-2xl p-5 border border-slate-800 flex flex-col items-center text-center gap-4 animate-fade-in my-auto">
       <div className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center shadow-lg">
@@ -51,6 +55,26 @@ export const ReturningChooser: FunctionalComponent<ReturningChooserProps> = ({
           <Crosshair className="w-4 h-4 text-slate-950" />
           <span>Scan New Chart</span>
         </button>
+      </div>
+
+      <div className="w-full pt-3 border-t border-slate-800/80 text-left">
+        <button
+          type="button"
+          onClick={() => setGuidelinesOpen((open) => !open)}
+          aria-expanded={guidelinesOpen}
+          aria-controls="returning-scan-guidelines"
+          className="w-full flex items-center justify-between gap-2 text-[10px] font-bold text-slate-500 hover:text-slate-300 uppercase tracking-wide rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+        >
+          <span>For best results</span>
+          <ChevronDown
+            className={`w-3.5 h-3.5 shrink-0 transition-transform ${guidelinesOpen ? "rotate-180" : ""}`}
+          />
+        </button>
+        {guidelinesOpen && (
+          <div id="returning-scan-guidelines" className="mt-2">
+            <ScanGuidelines />
+          </div>
+        )}
       </div>
     </div>
   );

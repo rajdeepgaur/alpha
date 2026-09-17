@@ -1,8 +1,7 @@
 /**
  * SettingsModal Component
- * Shows the authenticated Google account, plan/usage, sign out, and backend endpoint.
+ * Shows the authenticated Google account, plan/usage, and sign out.
  */
-import { useState } from "preact/hooks";
 import type { FunctionalComponent } from "preact";
 import { Settings, X, LogOut } from "lucide-preact";
 import type { UserProfile, UsageStatus } from "@alpha/shared";
@@ -10,31 +9,18 @@ import type { UserProfile, UsageStatus } from "@alpha/shared";
 export interface SettingsModalProps {
   user: UserProfile | null;
   usage: UsageStatus | null;
-  backendUrl: string;
   onSignOut: () => void;
-  onSaveSettings: (settings: { backendUrl: string }) => void;
   onClose: () => void;
 }
 
 export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
   user,
   usage,
-  backendUrl: initialBackendUrl,
   onSignOut,
-  onSaveSettings,
   onClose,
 }) => {
-  const [formBackendUrl, setFormBackendUrl] = useState(initialBackendUrl);
-
   const rem = usage?.scansRemaining ?? 2;
   const max = usage?.maxDailyScans ?? 2;
-
-  const handleSubmit = (e: Event) => {
-    e.preventDefault();
-    onSaveSettings({
-      backendUrl: formBackendUrl.trim() || "http://localhost:3001",
-    });
-  };
 
   const handleBackdropClick = (e: MouseEvent) => {
     if (e.target === e.currentTarget) {
@@ -128,30 +114,6 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
             </div>
             <p className="text-[10px] text-slate-500">Resets daily at 00:00 UTC</p>
           </div>
-
-          {/* 3. Backend Settings Form */}
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div className="space-y-1">
-              <label className="text-[10px] font-mono uppercase text-slate-400">
-                Backend API URL
-              </label>
-              <input
-                type="text"
-                value={formBackendUrl}
-                onInput={(e) =>
-                  setFormBackendUrl((e.target as HTMLInputElement).value)
-                }
-                className="w-full bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none font-mono"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition-colors shadow-accent-glow"
-            >
-              Save Settings
-            </button>
-          </form>
         </div>
       </div>
     </div>

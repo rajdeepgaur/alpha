@@ -24,7 +24,6 @@ export const App: FunctionalComponent = () => {
     isSettingsOpen,
     user,
     usage,
-    backendUrl,
     authStatus,
     toasts,
     triggerScan,
@@ -32,8 +31,7 @@ export const App: FunctionalComponent = () => {
     sendMessage,
     openSettings,
     closeSettings,
-    saveSettings,
-    signInGoogle,
+    signIn,
     signOut,
     showToast,
   } = useAlphaState();
@@ -59,7 +57,7 @@ export const App: FunctionalComponent = () => {
   if (authStatus !== "authenticated") {
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-[#080c14] text-slate-100">
-        <SignInGate onSignInGoogle={signInGoogle} />
+        <SignInGate onSignIn={signIn} />
         <Toast toasts={toasts} />
       </div>
     );
@@ -187,9 +185,7 @@ export const App: FunctionalComponent = () => {
         <SettingsModal
           user={user}
           usage={usage}
-          backendUrl={backendUrl}
           onSignOut={signOut}
-          onSaveSettings={saveSettings}
           onClose={closeSettings}
         />
       )}
