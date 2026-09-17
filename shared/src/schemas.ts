@@ -65,7 +65,7 @@ export const robustStringArray = z.preprocess((val) => {
   return [String(val)];
 }, z.array(z.string()));
 
-export const VerdictSchema = z.enum(["BUY", "SELL", "AVOID", "NO_CHART", "INVALID_TIMEFRAME"]);
+export const VerdictSchema = z.enum(["BUY", "SELL", "AVOID", "WATCH", "NO_CHART", "INVALID_TIMEFRAME"]);
 
 export const TradeSetupSchema = z.object({
   entryZone: robustString.describe("Specific price range or breakout trigger level to enter"),
@@ -99,6 +99,7 @@ export const AnalysisResponseSchema = z.object({
       if (["BUY", "LONG", "BULLISH"].includes(upper)) return "BUY";
       if (["SELL", "SHORT", "BEARISH"].includes(upper)) return "SELL";
       if (["AVOID", "WAIT", "NEUTRAL", "CHOP", "HOLD"].includes(upper)) return "AVOID";
+      if (["WATCH", "MONITOR"].includes(upper)) return "WATCH";
       if (["NO_CHART", "NOCHART", "FALSE"].includes(upper)) return "NO_CHART";
       if (["INVALID_TIMEFRAME", "INVALIDTIMEFRAME", "TIMEFRAME_TOO_LOW", "LOW_TIMEFRAME"].includes(upper)) return "INVALID_TIMEFRAME";
     }

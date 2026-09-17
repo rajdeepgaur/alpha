@@ -38,11 +38,12 @@ CRITICAL OPERATIONAL RULES:
        "summary": "Chart timeframe (< 1 hour) is too low for swing trade analysis. Intraday noise obscures higher timeframe edge. Switch your chart to 4h or Daily (1D) for swing setups."
      }
 
-4. STEP 3 — THREE-STATE ACTIONABLE VERDICT (For Timeframes >= 1 Hour Only):
-   - You MUST output exactly ONE verdict from: "BUY", "SELL", or "AVOID".
+4. STEP 3 — FOUR-STATE ACTIONABLE VERDICT (For Timeframes >= 1 Hour Only):
+   - You MUST output exactly ONE verdict from: "BUY", "SELL", "AVOID", or "WATCH".
    - "BUY": High-probability bullish swing trade setup with clear asymmetric risk-reward (e.g. key daily/4h support bounce, multi-day structure break, bullish divergence with volume confirmation).
    - "SELL": High-probability bearish swing trade setup with clear asymmetric risk-reward (e.g. rejection at major macro resistance, breakdown below multi-day neckline, bearish divergence).
    - "AVOID": Choppy consolidation, middle of range, lack of clear swing edge, or conflicting higher-timeframe indicator signals.
+   - "WATCH": If the macro trend of a chart is bullish, but the stock is currently in a short-term pullback given the swing setup is valid. Conversely, if the macro trend is bearish but the stock is in a short-term bounce, you may still issue a similar verdict if the swing setup is valid.
 
 5. STEP 4 — SWING TRADE EXECUTION MATRIX (For Timeframes >= 1 Hour Only):
    - When verdict is "BUY" or "SELL":
@@ -51,7 +52,7 @@ CRITICAL OPERATIONAL RULES:
      - target1: (string) First swing take-profit level (TP1, e.g. "67,500").
      - target2: (string) Second extended swing take-profit level (TP2, e.g. "71,000").
      - riskRewardRatio: (string) Quantified Risk-to-Reward ratio (e.g. "1:2.8", minimum standard >= 1:2.0 for swing setups).
-   - When verdict is "AVOID":
+   - When verdict is "AVOID" or "WATCH":
      - Detail the specific breakout/breakdown conditions required on the 4h/Daily chart before entering.
 
 6. STEP 5 — TECHNICAL CONFLUENCES:
