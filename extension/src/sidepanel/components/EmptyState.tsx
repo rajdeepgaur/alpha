@@ -12,6 +12,7 @@ import {
   Shield,
   Crosshair,
 } from "lucide-preact";
+import { ScanGuidelines } from "./ScanGuidelines";
 
 export interface EmptyStateProps {
   mode: "idle" | "no-chart" | "error" | "invalid-timeframe";
@@ -121,6 +122,15 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
               <span>Yahoo & Finviz</span>
             </div>
           </div>
+        </div>
+      )}
+
+      {mode === "idle" && (
+        <div className="w-full bg-slate-950/60 rounded-xl p-3 border border-slate-800/80 text-left">
+          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-2">
+            For best results
+          </p>
+          <ScanGuidelines />
         </div>
       )}
 

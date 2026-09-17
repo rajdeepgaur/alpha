@@ -35,7 +35,6 @@ export function useAlphaState() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [usage, setUsage] = useState<UsageStatus | null>(null);
-  const [backendUrl, setBackendUrl] = useState("http://localhost:3001");
   const [authStatus, setAuthStatus] = useState<AuthStatus>("checking");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -106,7 +105,6 @@ export function useAlphaState() {
       try {
         const storage = await getAllStorage();
         if (storage.usageStatus) setUsage(storage.usageStatus);
-        if (storage.backendUrl) setBackendUrl(storage.backendUrl);
 
         if (!storage.authToken) {
           setAuthStatus("unauthenticated");
@@ -278,22 +276,12 @@ export function useAlphaState() {
   const openSettings = useCallback(() => setIsSettingsOpen(true), []);
   const closeSettings = useCallback(() => setIsSettingsOpen(false), []);
 
-  const saveSettings = useCallback(
-    async (newSettings: { backendUrl: string }) => {
-      setBackendUrl(newSettings.backendUrl);
-      await setStorage("backendUrl", newSettings.backendUrl);
-
-      setIsSettingsOpen(false);
-      showToast("Settings saved.");
-    },
-    [showToast]
-  );
-
-  // Opens the website's login page in a new tab; the website relays the
+  // Opens the website's login page in a new tab — the website owns the actual
+  // sign-in/sign-up method selection (Google today, more later); it relays the
   // bearer token + profile back via chrome.runtime.onMessageExternal
   // (service-worker.ts), which the chrome.storage.onChanged listener above
   // picks up to flip authStatus without needing the side panel reopened.
-  const signInGoogle = useCallback(async () => {
+  const signIn = useCallback(async () => {
     await chrome.tabs.create({ url: `${ALPHA_WEB_ORIGIN}/login?source=extension` });
   }, []);
 
@@ -342,7 +330,6 @@ export function useAlphaState() {
     isSettingsOpen,
     user,
     usage,
-    backendUrl,
     authStatus,
     toasts,
     triggerScan,
@@ -350,8 +337,7 @@ export function useAlphaState() {
     sendMessage,
     openSettings,
     closeSettings,
-    saveSettings,
-    signInGoogle,
+    signIn,
     signOut,
     showToast,
   };

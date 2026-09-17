@@ -118,6 +118,10 @@ export const TradeMatrix: FunctionalComponent<TradeMatrixProps> = ({
         {renderField("Target 1 (TP1)", target1, "text-emerald-400")}
         {renderField("Target 2 (TP2)", target2, "text-emerald-300")}
       </div>
+
+      <p className="text-[11px] text-slate-500 text-center leading-relaxed">
+        All the prices are indicative and based on the chart analysis.
+      </p>
     </div>
   );
 };
