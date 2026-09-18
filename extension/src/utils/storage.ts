@@ -7,7 +7,6 @@ export interface StorageData {
   authToken?: string | null;
   userProfile?: UserProfile | null;
   usageStatus?: UsageStatus | null;
-  backendUrl?: string;
   lastAnalysis?: AnalysisResponse | null;
   lastCapturedImage?: string | null;
   chatHistory?: ChatMessage[];
@@ -24,7 +23,6 @@ const DEFAULT_STORAGE: StorageData = {
     scansRemaining: 2,
     isPro: false,
   },
-  backendUrl: "http://localhost:3001",
   lastAnalysis: null,
   lastCapturedImage: null,
   chatHistory: [],

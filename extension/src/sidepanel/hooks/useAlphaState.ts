@@ -12,6 +12,7 @@ import type {
 import { getAllStorage, getStorage, setStorage } from "../../utils/storage";
 import { captureActiveTab } from "../../utils/capture";
 import { apiClient } from "../../services/api-client";
+import { requireEnv, DEV_DEFAULTS } from "../../utils/env";
 
 export type ViewState = "idle" | "scanning" | "analyzed" | "no-chart" | "error" | "returning";
 export type AuthStatus = "checking" | "authenticated" | "unauthenticated";
@@ -21,9 +22,9 @@ export interface ToastItem {
   message: string;
 }
 
-// Update alongside manifest.json's externally_connectable entry and
-// web/public/js/config.js's API_ORIGIN before shipping.
-const ALPHA_WEB_ORIGIN = "http://localhost:5510";
+// Matches manifest.config.ts's externally_connectable entry, both driven by
+// VITE_WEB_ORIGIN (see extension/.env.example).
+const ALPHA_WEB_ORIGIN = requireEnv(import.meta.env.VITE_WEB_ORIGIN, "VITE_WEB_ORIGIN", DEV_DEFAULTS.webOrigin);
 
 export function useAlphaState() {
   const [viewState, setViewState] = useState<ViewState>("idle");
@@ -296,8 +297,11 @@ export function useAlphaState() {
 
     if (token) {
       try {
-        const storedUrl = await getStorage("backendUrl");
-        const url = (storedUrl || "http://localhost:3001").replace(/\/$/, "");
+        const url = requireEnv(
+          import.meta.env.VITE_API_ORIGIN,
+          "VITE_API_ORIGIN",
+          DEV_DEFAULTS.apiOrigin
+        ).replace(/\/$/, "");
         const response = await fetch(`${url}/api/auth/sign-out`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }

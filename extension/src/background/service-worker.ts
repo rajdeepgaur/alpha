@@ -3,10 +3,11 @@
  * Handles side panel opening behavior and high-res tab viewport capture.
  */
 import type { UserProfile } from "@alpha/shared";
+import { requireEnv, DEV_DEFAULTS } from "../utils/env";
 
-// Exact origin only — matches manifest.json's externally_connectable entry.
-// Update alongside it and web/public/js/config.js's API_ORIGIN before shipping.
-const ALPHA_WEB_ORIGIN = "http://localhost:5510";
+// Exact origin only — matches manifest.config.ts's externally_connectable
+// entry, both driven by VITE_WEB_ORIGIN (see extension/.env.example).
+const ALPHA_WEB_ORIGIN = requireEnv(import.meta.env.VITE_WEB_ORIGIN, "VITE_WEB_ORIGIN", DEV_DEFAULTS.webOrigin);
 
 // Enable side panel to open on extension action click
 chrome.runtime.onInstalled.addListener(() => {

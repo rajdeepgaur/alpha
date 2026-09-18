@@ -9,6 +9,9 @@ const entry = (name) => fileURLToPath(new URL(`./public/${name}`, import.meta.ur
 
 export default defineConfig({
   root,
+  // .env files live beside package.json (web/), not under the overridden
+  // `root` above — without this, Vite looks for them in public/ instead.
+  envDir: fileURLToPath(new URL(".", import.meta.url)),
   server: { port: 5510 },
   build: {
     outDir: fileURLToPath(new URL("./dist", import.meta.url)),

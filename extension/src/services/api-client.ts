@@ -12,6 +12,7 @@ import {
   UserProfile,
 } from "@alpha/shared";
 import { getStorage, setStorage } from "../utils/storage";
+import { requireEnv, DEV_DEFAULTS } from "../utils/env";
 
 export class ApiClient {
   private static instance: ApiClient;
@@ -23,9 +24,11 @@ export class ApiClient {
     return ApiClient.instance;
   }
 
-  private async getBackendUrl(): Promise<string> {
-    const url = await getStorage("backendUrl");
-    return (url || "http://localhost:3001").replace(/\/$/, "");
+  private getBackendUrl(): string {
+    return requireEnv(import.meta.env.VITE_API_ORIGIN, "VITE_API_ORIGIN", DEV_DEFAULTS.apiOrigin).replace(
+      /\/$/,
+      ""
+    );
   }
 
   private async getHeaders(): Promise<Record<string, string>> {
@@ -43,7 +46,7 @@ export class ApiClient {
     timeframeHint?: string,
     assetHint?: string
   ): Promise<AnalysisResponse> {
-    const backendUrl = await this.getBackendUrl();
+    const backendUrl = this.getBackendUrl();
 
     // Clean base64 data prefix if present
     const base64Data = imageDataUrl.includes(",") ? imageDataUrl.split(",")[1] : imageDataUrl;
@@ -83,7 +86,7 @@ export class ApiClient {
     analysisContext?: AnalysisResponse,
     imageDataUrl?: string
   ): Promise<string> {
-    const backendUrl = await this.getBackendUrl();
+    const backendUrl = this.getBackendUrl();
 
     const base64Data = imageDataUrl && imageDataUrl.includes(",")
       ? imageDataUrl.split(",")[1]
@@ -120,7 +123,7 @@ export class ApiClient {
    * "actually signed out" from "couldn't check right now".
    */
   public async validateSession(): Promise<UserProfile | null> {
-    const backendUrl = await this.getBackendUrl();
+    const backendUrl = this.getBackendUrl();
     const headers = await this.getHeaders();
 
     const response = await fetch(`${backendUrl}/api/v1/user/me`, { headers });
@@ -137,7 +140,7 @@ export class ApiClient {
    * caching it locally for immediate hydration on next side panel open.
    */
   public async fetchUsageStatus(): Promise<UsageStatus> {
-    const backendUrl = await this.getBackendUrl();
+    const backendUrl = this.getBackendUrl();
     const headers = await this.getHeaders();
 
     const response = await fetch(`${backendUrl}/api/v1/user/usage`, { headers });

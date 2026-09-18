@@ -18,5 +18,5 @@
     "jsx": "react-jsx",
     "jsxImportSource": "preact"
   },
-  "include": ["src", "manifest.json"]
+  "include": ["src", "manifest.config.ts"]
 }
