@@ -65,19 +65,16 @@ export const robustStringArray = z.preprocess((val) => {
   return [String(val)];
 }, z.array(z.string()));
 
-export const VerdictSchema = z.enum(["BUY", "SELL", "AVOID", "WATCH", "NO_CHART", "INVALID_TIMEFRAME"]);
+export const VerdictSchema = z.enum(["BULLISH", "BEARISH", "WATCH", "NEUTRAL", "NO_CHART", "INVALID_TIMEFRAME"]);
 
-export const TradeSetupSchema = z.object({
-  entryZone: robustString.describe("Specific price range or breakout trigger level to enter"),
-  stopLoss: robustString.describe("Price level that invalidates the trade setup"),
-  target1: robustString.describe("First conservative take-profit level (TP1)"),
-  target2: robustString.describe("Second extended take-profit level (TP2)"),
-  riskRewardRatio: robustString.describe("Risk to reward ratio (e.g. '1:2.5')")
+export const ScenarioSchema = z.object({
+  confirmationTrigger: robustString.optional().describe("Price action/level that would confirm this scenario is playing out — only meaningful when the direction isn't already the confirmed bias (WATCH/NEUTRAL)"),
+  invalidationLevel: robustString.describe("Price action/level that would invalidate this scenario (e.g. '4h close below 62,800')"),
+  keyLevelsToWatch: robustString.describe("Relevant support/resistance levels for this scenario"),
 });
 
 export const TechnicalConfluencesSchema = z.object({
   trend: robustString.describe("Primary market structure (e.g. Bullish Higher-Highs, Bearish, Rangebound)"),
-  keyLevels: robustString.describe("Immediate support and resistance pivot levels"),
   patterns: robustString.describe("Recognized candlestick formations or chart patterns (e.g. Bull Flag, Double Bottom)"),
   indicators: robustStringArray.describe("Indicator readings & oscillator observations (RSI, MACD, EMAs, Volume)")
 });
@@ -96,9 +93,9 @@ export const AnalysisResponseSchema = z.object({
   verdict: z.preprocess((val) => {
     if (typeof val === "string") {
       const upper = val.toUpperCase().trim();
-      if (["BUY", "LONG", "BULLISH"].includes(upper)) return "BUY";
-      if (["SELL", "SHORT", "BEARISH"].includes(upper)) return "SELL";
-      if (["AVOID", "WAIT", "NEUTRAL", "CHOP", "HOLD"].includes(upper)) return "AVOID";
+      if (["BULLISH", "BUY", "LONG"].includes(upper)) return "BULLISH";
+      if (["BEARISH", "SELL", "SHORT"].includes(upper)) return "BEARISH";
+      if (["NEUTRAL", "AVOID", "WAIT", "CHOP", "HOLD"].includes(upper)) return "NEUTRAL";
       if (["WATCH", "MONITOR"].includes(upper)) return "WATCH";
       if (["NO_CHART", "NOCHART", "FALSE"].includes(upper)) return "NO_CHART";
       if (["INVALID_TIMEFRAME", "INVALIDTIMEFRAME", "TIMEFRAME_TOO_LOW", "LOW_TIMEFRAME"].includes(upper)) return "INVALID_TIMEFRAME";
@@ -106,19 +103,10 @@ export const AnalysisResponseSchema = z.object({
     return val;
   }, VerdictSchema),
 
-  confidenceScore: z.preprocess((val) => {
-    if (typeof val === "number") return val;
-    if (typeof val === "string") {
-      const num = parseFloat(val.replace(/[^0-9.]/g, ""));
-      return isNaN(num) ? undefined : num;
-    }
-    return undefined;
-  }, z.number().min(0).max(100).optional().describe("Confidence score from 0 to 100")),
-
   summary: robustString.optional().describe("Concise 1-2 sentence overview of the setup"),
-  tradeSetup: TradeSetupSchema.optional(),
+  bullishScenario: ScenarioSchema.optional(),
+  bearishScenario: ScenarioSchema.optional(),
   technicalConfluences: TechnicalConfluencesSchema.optional(),
-  invalidationCriteria: robustString.optional().describe("Exact technical event that immediately invalidates this setup"),
   timestamp: robustString.optional().describe("ISO timestamp of analysis generation")
 });
 

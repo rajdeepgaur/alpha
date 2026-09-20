@@ -45,9 +45,9 @@ export const chartScans = pgTable("chart_scans", {
   userId: text("user_id").notNull(),
   asset: text("asset"),
   timeframe: text("timeframe"),
-  verdict: text("verdict").notNull(), // "BUY" | "SELL" | "AVOID" | "NO_CHART" | "INVALID_TIMEFRAME"
+  verdict: text("verdict").notNull(), // "BULLISH" | "BEARISH" | "WATCH" | "NEUTRAL" | "NO_CHART" | "INVALID_TIMEFRAME"
   summary: text("summary"),
-  tradeSetup: jsonb("trade_setup"),
+  scenarios: jsonb("trade_setup"), // { bullishScenario?: Scenario; bearishScenario?: Scenario }
   confluences: jsonb("confluences"),
   patternEmbedding: vector("pattern_embedding", { dimensions: 768 }),
   createdAt: timestamp("created_at").defaultNow().notNull()

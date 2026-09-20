@@ -4,7 +4,7 @@ export * from "./schemas.js";
 export {
   AnalysisResponseSchema,
   VerdictSchema,
-  TradeSetupSchema,
+  ScenarioSchema,
   TechnicalConfluencesSchema,
   AnalyzeRequestSchema,
   ChatMessageSchema,

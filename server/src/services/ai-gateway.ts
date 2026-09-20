@@ -122,8 +122,8 @@ export class AIGateway {
 
     if (!this.client) {
       const lastMsg = messages[messages.length - 1]?.content || "";
-      return `[Mock AI Analyst]: Regarding "${lastMsg}", price is currently holding above the key support pivot. Maintain your stop loss at ${
-        analysisContext?.tradeSetup?.stopLoss || "the specified invalidation level"
+      return `[Mock AI Analyst]: Regarding "${lastMsg}", price is currently holding above the key support pivot. Watch the invalidation level at ${
+        analysisContext?.bullishScenario?.invalidationLevel || "the specified invalidation level"
       } and watch for volume expansion on the 15m candle close.`;
     }
 
@@ -174,7 +174,6 @@ export class AIGateway {
         asset: assetHint || "BTC/USDT",
         timeframe: timeframeHint,
         verdict: "INVALID_TIMEFRAME",
-        confidenceScore: 90,
         message: "Alpha is designed purely for swing trading and does not analyze timeframes under 1 hour. Please switch your chart to a higher timeframe of 1 hour or greater (ideally 4-hour or Daily) and scan again.",
         summary: "Chart timeframe (< 1 hour) is too low for swing trade analysis. Intraday noise obscures higher timeframe edge. Switch to 4h or Daily (1D) for swing setups.",
         timestamp: new Date().toISOString()
@@ -185,19 +184,14 @@ export class AIGateway {
       chartDetected: true,
       asset: assetHint || "BTC/USDT",
       timeframe: timeframeHint || "4h",
-      verdict: "BUY",
-      confidenceScore: 88,
-      summary: "High-probability 4h swing trade setup: Bullish retest of prior range resistance as new support confluence with 50 EMA.",
-      tradeSetup: {
-        entryZone: "64,250 - 64,500",
-        stopLoss: "62,800 (below 4h swing low)",
-        target1: "67,500 (major swing pivot)",
-        target2: "71,000 (macro liquidity pool)",
-        riskRewardRatio: "1:2.8"
+      verdict: "BULLISH",
+      summary: "4h bullish continuation: retest of prior range resistance as new support confluence with 50 EMA.",
+      bullishScenario: {
+        invalidationLevel: "62,800 (below 4h swing low)",
+        keyLevelsToWatch: "Support: 64,000 | Resistance: 67,500 & 71,000"
       },
       technicalConfluences: {
         trend: "Strong Bullish Structure (Higher swing highs & lows on 4h/Daily)",
-        keyLevels: "Support: 64,000 | Resistance: 67,500 & 71,000",
         patterns: "4h Bullish Flag / Ascending Triangle retest with long lower wicks",
         indicators: [
           "4h RSI(14) rebounding from 48 neutral support zone",
@@ -206,7 +200,6 @@ export class AIGateway {
           "Daily volume profile showing value area high acceptance"
         ]
       },
-      invalidationCriteria: "A 4-hour candle close below 62,800 invalidates this swing trade setup.",
       timestamp: new Date().toISOString()
     };
   }

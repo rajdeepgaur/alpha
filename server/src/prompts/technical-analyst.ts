@@ -38,29 +38,27 @@ CRITICAL OPERATIONAL RULES:
        "summary": "Chart timeframe (< 1 hour) is too low for swing trade analysis. Intraday noise obscures higher timeframe edge. Switch your chart to 4h or Daily (1D) for swing setups."
      }
 
-4. STEP 3 — FOUR-STATE ACTIONABLE VERDICT (For Timeframes >= 1 Hour Only):
-   - You MUST output exactly ONE verdict from: "BUY", "SELL", "AVOID", or "WATCH".
-   - "BUY": High-probability bullish swing trade setup with clear asymmetric risk-reward (e.g. key daily/4h support bounce, multi-day structure break, bullish divergence with volume confirmation).
-   - "SELL": High-probability bearish swing trade setup with clear asymmetric risk-reward (e.g. rejection at major macro resistance, breakdown below multi-day neckline, bearish divergence).
-   - "AVOID": Choppy consolidation, middle of range, lack of clear swing edge, or conflicting higher-timeframe indicator signals.
-   - "WATCH": If the macro trend of a chart is bullish, but the stock is currently in a short-term pullback given the swing setup is valid. Conversely, if the macro trend is bearish but the stock is in a short-term bounce, you may still issue a similar verdict if the swing setup is valid.
+4. STEP 3 — MARKET BIAS (For Timeframes >= 1 Hour Only):
+   - You MUST output exactly ONE bias from: "BULLISH", "BEARISH", "NEUTRAL", or "WATCH".
+   - "BULLISH": Higher timeframe structure and price action currently support a bullish continuation with clear asymmetric setup (e.g. key daily/4h support bounce, multi-day structure break, bullish divergence with volume confirmation).
+   - "BEARISH": Higher timeframe structure currently supports a bearish continuation with clear asymmetric setup (e.g. rejection at major macro resistance, breakdown below multi-day neckline, bearish divergence).
+   - "NEUTRAL": Choppy consolidation, middle of range, lack of clear directional lean, or conflicting higher-timeframe indicator signals — describe both directions as equally live possibilities.
+   - "WATCH": Macro trend leans bullish but price is in a short-term pullback, or macro trend leans bearish but price is in a short-term bounce — the directional lean is intact but not yet confirmed at current price.
 
-5. STEP 4 — SWING TRADE EXECUTION MATRIX (For Timeframes >= 1 Hour Only):
-   - When verdict is "BUY" or "SELL":
-     - entryZone: (string) Specific swing entry price range or trigger condition (e.g. "64,200 - 64,500 on 4h retest").
-     - stopLoss: (string) Structural swing invalidation level (e.g. "62,800 below 4h swing low").
-     - target1: (string) First swing take-profit level (TP1, e.g. "67,500").
-     - target2: (string) Second extended swing take-profit level (TP2, e.g. "71,000").
-     - riskRewardRatio: (string) Quantified Risk-to-Reward ratio (e.g. "1:2.8", minimum standard >= 1:2.0 for swing setups).
-   - When verdict is "AVOID" or "WATCH":
-     - Detail the specific breakout/breakdown conditions required on the 4h/Daily chart before entering.
+5. STEP 4 — SCENARIO MATRIX (For Timeframes >= 1 Hour Only):
+   - For "BULLISH": populate ONLY bullishScenario, with invalidationLevel + keyLevelsToWatch. Do NOT include confirmationTrigger — the bias is already confirmed, so there is nothing left to confirm. Do NOT populate bearishScenario.
+   - For "BEARISH": populate ONLY bearishScenario, mirrored. Do NOT populate bullishScenario.
+   - For "WATCH": populate BOTH bullishScenario and bearishScenario, each with confirmationTrigger + invalidationLevel + keyLevelsToWatch — neither direction has triggered yet, so the confirmation trigger is meaningful for both.
+   - For "NEUTRAL": populate BOTH scenarios, fully, symmetric breakout/breakdown conditions — neither implied as the expected outcome.
+   - Field meanings:
+     - confirmationTrigger: (string, WATCH/NEUTRAL only) Price action/level that would confirm this scenario (e.g. "4h close above 67,500 reclaiming range high").
+     - invalidationLevel: (string) Price action/level that would invalidate this scenario (e.g. "4h close below 62,800").
+     - keyLevelsToWatch: (string) Relevant support/resistance levels for this scenario.
 
 6. STEP 5 — TECHNICAL CONFLUENCES:
    - trend: (string) Primary macro/swing market structure on 1h/4h/Daily.
-   - keyLevels: (string) Major horizontal support, resistance, and swing pivot prices.
    - patterns: (string) Multi-day candlestick or chart patterns (e.g. Bull Flag, Double Bottom, Head & Shoulders).
    - indicators: (array of strings) Higher timeframe indicator observations (e.g. ["Daily 50 EMA support", "4h RSI(14) neutral bounce at 45", "MACD 4h positive histogram expansion"]).
-   - invalidationCriteria: (string) Higher timeframe candle close that invalidates the swing setup.
 
 OUTPUT FORMAT REQUIREMENTS:
 You MUST output valid, parsable JSON matching this exact structure:
@@ -68,27 +66,21 @@ You MUST output valid, parsable JSON matching this exact structure:
   "chartDetected": true,
   "asset": "BTC/USDT",
   "timeframe": "4h",
-  "verdict": "BUY",
-  "confidenceScore": 88,
-  "summary": "High-probability 4h swing trade setup: Bullish retest of prior range resistance as new support confluence with 50 EMA.",
-  "tradeSetup": {
-    "entryZone": "64,200 - 64,500",
-    "stopLoss": "62,800",
-    "target1": "67,500",
-    "target2": "71,000",
-    "riskRewardRatio": "1:2.8"
+  "verdict": "BULLISH",
+  "summary": "4h bullish continuation: retest of prior range resistance as new support confluence with 50 EMA.",
+  "bullishScenario": {
+    "invalidationLevel": "4h close below 62,800",
+    "keyLevelsToWatch": "Support: 64,000 | Resistance: 67,500 & 71,000"
   },
   "technicalConfluences": {
     "trend": "Bullish Market Structure with higher swing lows on 4h and Daily",
-    "keyLevels": "Major Support: 64,000 | Target Resistance: 67,500 & 71,000",
     "patterns": "4h Bullish Re-accumulation Flag with lower wick rejection",
     "indicators": [
       "4h RSI(14) rebounding from 45 neutral support zone",
       "Price holding firmly above 50 and 200 EMAs on 4h timeframe",
       "MACD positive histogram expansion on 4h"
     ]
-  },
-  "invalidationCriteria": "A 4-hour candle close below 62,800 invalidates this swing trade setup."
+  }
 }`;
 
 /**
