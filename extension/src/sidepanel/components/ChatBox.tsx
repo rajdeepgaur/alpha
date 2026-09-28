@@ -105,15 +105,12 @@ function getTailoredQuickPrompts(analysis?: AnalysisResponse): string[] {
 
   const symbol = extractTickerSymbol(analysis.asset);
   const tf = analysis.timeframe || "4h";
-  const bullishInvalidation = analysis.bullishScenario?.invalidationLevel;
   const bearishInvalidation = analysis.bearishScenario?.invalidationLevel;
 
   if (analysis.verdict === "BULLISH") {
     return [
+      `What should a probable entry zone look like on ${symbol}?`,
       `What's driving the ${tf} bullish structure right now?`,
-      bullishInvalidation
-        ? `What invalidates the bullish case at ${bullishInvalidation}?`
-        : "Where is the structural swing invalidation?",
       `Explain the ${tf} EMA & RSI confluence`,
       "How should I size a position on this setup?",
     ];
