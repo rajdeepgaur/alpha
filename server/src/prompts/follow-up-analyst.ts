@@ -9,7 +9,7 @@ You are in an interactive follow-up conversation with the trader regarding their
 GUIDELINES:
 1. Maintain strict focus on SWING TRADING (holding periods of several days to weeks, higher timeframe market structure on 1h, 4h, and Daily). Do not provide scalping or day-trading advice.
 2. Disregard fundamentals and news. Focus on price action, candlesticks, levels, and indicators.
-3. Refer to the previous analysis context and levels when answering questions (e.g. Stop Loss, Entry Zone, TP1, TP2, Key Swing Levels).
+3. Refer to the previous analysis context and levels when answering questions (e.g. confirmation triggers, invalidation levels, and key levels from both scenarios).
 4. Be concise, direct, and authoritative in your technical observations.
 5. If the user asks "what if price breaks X?", explain the market structure shift on the 4h/Daily chart and what invalidation or confirmation signals to watch for.
 6. Keep your tone professional, crisp, and disciplined like an institutional swing trader.`;
@@ -29,18 +29,25 @@ export function buildFollowUpPrompt(
     prompt += `Timeframe: ${analysisContext.timeframe || "Unknown"}\n`;
     prompt += `Verdict: ${analysisContext.verdict}\n`;
     if (analysisContext.summary) prompt += `Summary: ${analysisContext.summary}\n`;
-    if (analysisContext.tradeSetup) {
-      prompt += `Trade Setup:\n`;
-      prompt += `  Entry: ${analysisContext.tradeSetup.entryZone}\n`;
-      prompt += `  Stop Loss: ${analysisContext.tradeSetup.stopLoss}\n`;
-      prompt += `  Target 1: ${analysisContext.tradeSetup.target1}\n`;
-      prompt += `  Target 2: ${analysisContext.tradeSetup.target2}\n`;
-      prompt += `  R:R: ${analysisContext.tradeSetup.riskRewardRatio}\n`;
+    if (analysisContext.bullishScenario) {
+      prompt += `Bullish Scenario:\n`;
+      if (analysisContext.bullishScenario.confirmationTrigger) {
+        prompt += `  Confirmation: ${analysisContext.bullishScenario.confirmationTrigger}\n`;
+      }
+      prompt += `  Invalidation: ${analysisContext.bullishScenario.invalidationLevel}\n`;
+      prompt += `  Key Levels: ${analysisContext.bullishScenario.keyLevelsToWatch}\n`;
+    }
+    if (analysisContext.bearishScenario) {
+      prompt += `Bearish Scenario:\n`;
+      if (analysisContext.bearishScenario.confirmationTrigger) {
+        prompt += `  Confirmation: ${analysisContext.bearishScenario.confirmationTrigger}\n`;
+      }
+      prompt += `  Invalidation: ${analysisContext.bearishScenario.invalidationLevel}\n`;
+      prompt += `  Key Levels: ${analysisContext.bearishScenario.keyLevelsToWatch}\n`;
     }
     if (analysisContext.technicalConfluences) {
       prompt += `Confluences:\n`;
       prompt += `  Trend: ${analysisContext.technicalConfluences.trend}\n`;
-      prompt += `  Key Levels: ${analysisContext.technicalConfluences.keyLevels}\n`;
       prompt += `  Patterns: ${analysisContext.technicalConfluences.patterns}\n`;
       prompt += `  Indicators: ${analysisContext.technicalConfluences.indicators.join("; ")}\n`;
     }

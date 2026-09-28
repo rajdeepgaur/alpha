@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   VerdictSchema,
-  TradeSetupSchema,
+  ScenarioSchema,
   TechnicalConfluencesSchema,
   AnalysisResponseSchema,
   AnalyzeRequestSchema,
@@ -14,7 +14,7 @@ import {
 } from "./schemas.js";
 
 export type Verdict = z.infer<typeof VerdictSchema>;
-export type TradeSetup = z.infer<typeof TradeSetupSchema>;
+export type Scenario = z.infer<typeof ScenarioSchema>;
 export type TechnicalConfluences = z.infer<typeof TechnicalConfluencesSchema>;
 export type AnalysisResponse = z.infer<typeof AnalysisResponseSchema>;
 export type AnalyzeRequest = z.infer<typeof AnalyzeRequestSchema>;

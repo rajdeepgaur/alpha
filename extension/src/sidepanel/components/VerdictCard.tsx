@@ -1,6 +1,6 @@
 /**
  * VerdictCard Component
- * Displays BUY / SELL / AVOID / WATCH / INVALID_TIMEFRAME decision with confidence score and executive summary.
+ * Displays BULLISH / BEARISH / WATCH / NEUTRAL / INVALID_TIMEFRAME state with executive summary.
  */
 import type { FunctionalComponent } from "preact";
 import {
@@ -17,7 +17,6 @@ import type { Verdict } from "@alpha/shared";
 
 export interface VerdictCardProps {
   verdict: Verdict;
-  confidenceScore?: number;
   summary?: string;
   timestamp?: string;
   asset?: string;
@@ -26,7 +25,6 @@ export interface VerdictCardProps {
 
 export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
   verdict,
-  confidenceScore,
   summary,
   timestamp,
   timeframe,
@@ -40,11 +38,10 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
     glow: "",
     icon: Sparkles as LucideIcon,
     title: "ANALYSIS COMPLETE",
-    meterBg: "bg-slate-500",
     badgeLabel: verdict as string,
   };
 
-  if (verdict === "BUY") {
+  if (verdict === "BULLISH") {
     colorClasses = {
       bg: "bg-gradient-to-b from-emerald-950/40 to-slate-900/90",
       border: "border-emerald-500/30",
@@ -53,11 +50,10 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       badgeBorder: "border-emerald-500/50",
       glow: "glow-emerald",
       icon: TrendingUp,
-      title: "SWING BUY (LONG)",
-      meterBg: "bg-emerald-500",
-      badgeLabel: "BUY",
+      title: "BULLISH BIAS",
+      badgeLabel: "BULLISH",
     };
-  } else if (verdict === "SELL") {
+  } else if (verdict === "BEARISH") {
     colorClasses = {
       bg: "bg-gradient-to-b from-rose-950/40 to-slate-900/90",
       border: "border-rose-500/30",
@@ -66,11 +62,10 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       badgeBorder: "border-rose-500/50",
       glow: "glow-crimson",
       icon: TrendingDown,
-      title: "SWING SELL (SHORT)",
-      meterBg: "bg-rose-500",
-      badgeLabel: "SELL",
+      title: "BEARISH BIAS",
+      badgeLabel: "BEARISH",
     };
-  } else if (verdict === "AVOID") {
+  } else if (verdict === "NEUTRAL") {
     colorClasses = {
       bg: "bg-gradient-to-b from-amber-950/40 to-slate-900/90",
       border: "border-amber-500/30",
@@ -79,9 +74,8 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       badgeBorder: "border-amber-500/50",
       glow: "glow-amber",
       icon: AlertTriangle,
-      title: "NO SWING EDGE / CHOP",
-      meterBg: "bg-amber-500",
-      badgeLabel: "AVOID",
+      title: "NO CLEAR LEAN / CHOP",
+      badgeLabel: "NEUTRAL",
     };
   } else if (verdict === "WATCH") {
     colorClasses = {
@@ -93,7 +87,6 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       glow: "glow-cyan",
       icon: Eye,
       title: "AWAITING CONFIRMATION",
-      meterBg: "bg-cyan-500",
       badgeLabel: "WATCH",
     };
   } else if (verdict === "INVALID_TIMEFRAME") {
@@ -106,12 +99,10 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
       glow: "glow-amber",
       icon: Clock,
       title: "TIMEFRAME < 1H REJECTED",
-      meterBg: "bg-amber-500",
       badgeLabel: "TIMEFRAME < 1H",
     };
   }
 
-  const confidence = confidenceScore ?? 75;
   const timeFormatted = timestamp
     ? new Date(timestamp).toLocaleTimeString([], {
         hour: "2-digit",
@@ -129,7 +120,7 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
     <div
       className={`rounded-xl p-4 ${colorClasses.bg} border ${colorClasses.border} ${colorClasses.glow} transition-all duration-300 animate-fade-in flex flex-col gap-3`}
     >
-      {/* Top Header: Verdict & Confidence Score */}
+      {/* Top Header: Verdict & Timeframe */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div
@@ -148,21 +139,15 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
           </div>
         </div>
 
-        {/* Confidence / Timeframe Indicator */}
+        {/* Timeframe Indicator */}
         <div className="flex flex-col items-end">
           <div className="flex items-baseline gap-1">
             <span className="text-xs text-slate-400 font-medium">
-              {isInvalidTimeframe ? "Status:" : "Confidence:"}
+              Timeframe:
             </span>
             <span className="text-sm font-bold font-mono text-slate-100">
-              {isInvalidTimeframe ? "Sub-1H" : `${confidence}%`}
+              {timeframe || "—"}
             </span>
-          </div>
-          <div className="w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
-            <div
-              className={`h-full rounded-full ${colorClasses.meterBg} transition-all duration-500`}
-              style={{ width: `${isInvalidTimeframe ? 100 : confidence}%` }}
-            />
           </div>
         </div>
       </div>

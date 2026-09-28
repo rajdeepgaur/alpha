@@ -142,29 +142,25 @@ export const App: FunctionalComponent = () => {
             {/* 1. Verdict Card */}
             <VerdictCard
               verdict={analysis.verdict}
-              confidenceScore={analysis.confidenceScore}
               summary={analysis.summary || analysis.message}
               timestamp={analysis.timestamp}
               asset={analysis.asset}
               timeframe={analysis.timeframe}
             />
 
-            {/* 2. Trade Matrix (if trade setup provided) */}
-            {analysis.tradeSetup && (
+            {/* 2. Trade Matrix (if scenario data provided) */}
+            {(analysis.bullishScenario || analysis.bearishScenario) && (
               <TradeMatrix
-                tradeSetup={analysis.tradeSetup}
+                bullishScenario={analysis.bullishScenario}
+                bearishScenario={analysis.bearishScenario}
                 asset={analysis.asset}
                 onShowToast={showToast}
               />
             )}
 
             {/* 3. Confluences List */}
-            {(analysis.technicalConfluences ||
-              analysis.invalidationCriteria) && (
-              <ConfluenceList
-                confluences={analysis.technicalConfluences}
-                invalidationCriteria={analysis.invalidationCriteria}
-              />
+            {analysis.technicalConfluences && (
+              <ConfluenceList confluences={analysis.technicalConfluences} />
             )}
           </>
         )}

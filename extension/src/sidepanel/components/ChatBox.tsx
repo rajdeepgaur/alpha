@@ -99,46 +99,39 @@ function getTailoredQuickPrompts(analysis?: AnalysisResponse): string[] {
       "What is the exact invalidation rule?",
       "Explain the indicators confluence",
       "Calculate 1% risk position size",
-      "What is the TP1 vs TP2 strategy?",
+      "What's the bullish vs bearish scenario here?",
     ];
   }
 
   const symbol = extractTickerSymbol(analysis.asset);
   const tf = analysis.timeframe || "4h";
-  const entry = analysis.tradeSetup?.entryZone;
-  const sl = analysis.tradeSetup?.stopLoss;
+  const bearishInvalidation = analysis.bearishScenario?.invalidationLevel;
 
-  if (analysis.verdict === "BUY") {
+  if (analysis.verdict === "BULLISH") {
     return [
-      entry
-        ? `How to enter ${symbol} in ${entry}?`
-        : `How to confirm entry on ${symbol}?`,
-      sl
-        ? `What invalidates ${sl} stop loss?`
-        : "Where is the structural swing invalidation?",
+      `What should a probable entry zone look like on ${symbol}?`,
+      `What's driving the ${tf} bullish structure right now?`,
       `Explain the ${tf} EMA & RSI confluence`,
-      "How to manage partial profit at TP1?",
+      "How should I size a position on this setup?",
     ];
   }
 
-  if (analysis.verdict === "SELL") {
+  if (analysis.verdict === "BEARISH") {
     return [
-      entry
-        ? `How to short ${symbol} in ${entry}?`
-        : `How to confirm short on ${symbol}?`,
-      sl
-        ? `What invalidates ${sl} stop loss?`
+      `What's driving the ${tf} bearish structure right now?`,
+      bearishInvalidation
+        ? `What invalidates the bearish case at ${bearishInvalidation}?`
         : "Where is the structural swing invalidation?",
       `What breakdown volume triggers to watch on ${tf}?`,
-      "Where should I trail stop loss after TP1?",
+      "How should I size a position on this setup?",
     ];
   }
 
-  if (analysis.verdict === "AVOID") {
+  if (analysis.verdict === "NEUTRAL") {
     return [
-      `What breakout level on ${symbol} is needed to buy?`,
-      `What breakdown level on ${symbol} is needed to short?`,
-      "Why is there no clear swing edge right now?",
+      `What breakout level on ${symbol} confirms the bullish case?`,
+      `What breakdown level on ${symbol} confirms the bearish case?`,
+      "Why is there no clear directional lean right now?",
       "What key horizontal levels should I set alerts for?",
     ];
   }
@@ -164,7 +157,7 @@ function getTailoredQuickPrompts(analysis?: AnalysisResponse): string[] {
     "What is the exact invalidation rule?",
     "Explain the technical confluences",
     "Calculate 1% risk position size",
-    "What is the TP1 vs TP2 strategy?",
+    "What's the bullish vs bearish scenario here?",
   ];
 }
 
