@@ -115,33 +115,41 @@ export class AIGateway {
   }
 
   /**
-   * Handles follow-up interactive questions with chart & trade setup context
+   * Handles follow-up interactive questions with chart & trade setup context,
+   * yielding text chunks as they arrive so the caller can stream them onward.
    */
-  async followUpChat(options: FollowUpChatOptions): Promise<string> {
+  async *followUpChatStream(options: FollowUpChatOptions): AsyncGenerator<string> {
     const { messages, analysisContext, image, model = "gemini-3.5-flash-lite" } = options;
 
     if (!this.client) {
       const lastMsg = messages[messages.length - 1]?.content || "";
-      return `[Mock AI Analyst]: Regarding "${lastMsg}", price is currently holding above the key support pivot. Watch the invalidation level at ${
+      const mockReply = `[Mock AI Analyst]: Regarding "${lastMsg}", price is currently holding above the key support pivot. Watch the invalidation level at ${
         analysisContext?.bullishScenario?.invalidationLevel || "the specified invalidation level"
       } and watch for volume expansion on the 15m candle close.`;
+
+      // Simulate token-by-token streaming for local/dev without an API key
+      for (const word of mockReply.split(" ")) {
+        await new Promise((resolve) => setTimeout(resolve, 35));
+        yield word + " ";
+      }
+      return;
     }
 
     const chatPrompt = buildFollowUpPrompt(messages, analysisContext);
 
-    try {
-      const parts: any[] = [];
-      if (image) {
-        parts.push({
-          inlineData: {
-            mimeType: image.mimeType,
-            data: image.base64Data
-          }
-        });
-      }
-      parts.push({ text: chatPrompt });
+    const parts: any[] = [];
+    if (image) {
+      parts.push({
+        inlineData: {
+          mimeType: image.mimeType,
+          data: image.base64Data
+        }
+      });
+    }
+    parts.push({ text: chatPrompt });
 
-      const response = await this.client.models.generateContent({
+    try {
+      const stream = await this.client.models.generateContentStream({
         model,
         contents: [
           {
@@ -155,9 +163,11 @@ export class AIGateway {
         }
       });
 
-      return response.text || "No response received from technical analyst.";
+      for await (const chunk of stream) {
+        if (chunk.text) yield chunk.text;
+      }
     } catch (err: any) {
-      console.error("❌ Gemini Chat follow-up failed:", err);
+      console.error("❌ Gemini Chat follow-up stream failed:", err);
       throw new Error(`AI Chat failed: ${err.message || "Unknown error"}`);
     }
   }

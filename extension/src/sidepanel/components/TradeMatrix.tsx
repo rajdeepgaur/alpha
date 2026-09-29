@@ -1,9 +1,9 @@
 /**
  * TradeMatrix Component
- * Displays the scenario matrix: invalidation level and key levels to watch, plus a
- * confirmation trigger when one is meaningful (WATCH/NEUTRAL show both bullish and
- * bearish scenarios; BULLISH/BEARISH show only the matching, already-confirmed side).
- * Includes one-click copy buttons with visual feedback.
+ * "Scenario Matrix" — rows: Confirmation Trigger (unconfirmed states only) -> Key Levels ->
+ * Invalidation, grouped per scenario. Confirmed BULLISH/BEARISH shows only its matching
+ * scenario (single-sided); WATCH/NEUTRAL shows both (dual-sided). Invalidation stays neutral
+ * ink like the other rows — it is not colored red, that was a deliberate fix in the redesign.
  */
 import { useState } from "preact/hooks";
 import type { FunctionalComponent } from "preact";
@@ -24,24 +24,19 @@ export const TradeMatrix: FunctionalComponent<TradeMatrixProps> = ({
   onShowToast,
 }) => {
   const [copiedAll, setCopiedAll] = useState(false);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const formatScenario = (label: string, scenario: Scenario) => {
     const lines = [`${label} SCENARIO`];
-    if (scenario.confirmationTrigger) lines.push(`• Confirmation Trigger: ${scenario.confirmationTrigger}`);
-    lines.push(`• Key Levels to Watch: ${scenario.keyLevelsToWatch}`);
-    lines.push(`• Invalidation Level: ${scenario.invalidationLevel}`);
+    if (scenario.confirmationTrigger) lines.push(`• Confirmation: ${scenario.confirmationTrigger}`);
+    lines.push(`• Key Levels: ${scenario.keyLevelsToWatch}`);
+    lines.push(`• Invalidation: ${scenario.invalidationLevel}`);
     return lines.join("\n");
   };
 
   const handleCopyAll = () => {
     const sections: string[] = [];
-    if (bullishScenario) {
-      sections.push(formatScenario("BULLISH", bullishScenario));
-    }
-    if (bearishScenario) {
-      sections.push(formatScenario("BEARISH", bearishScenario));
-    }
+    if (bullishScenario) sections.push(formatScenario("BULLISH", bullishScenario));
+    if (bearishScenario) sections.push(formatScenario("BEARISH", bearishScenario));
 
     const fullSetup = `ALPHA SCENARIO MATRIX (${asset || "CHART"})\n\n${sections.join("\n\n")}`;
 
@@ -52,101 +47,53 @@ export const TradeMatrix: FunctionalComponent<TradeMatrixProps> = ({
     });
   };
 
-  const handleCopyField = (id: string, value: string) => {
-    navigator.clipboard.writeText(value).then(() => {
-      onShowToast(`Copied ${id}: ${value}`);
-      setCopiedField(id);
-      setTimeout(() => setCopiedField(null), 1500);
-    });
-  };
-
-  const renderField = (id: string, displayLabel: string, value: string, colorClass: string) => {
-    const isCopied = copiedField === id;
-
-    return (
-      <div className="bg-slate-950/70 rounded-lg p-2 border border-slate-800/80 flex items-start justify-between gap-2 group hover:border-slate-700 transition-colors">
-        <div className="flex flex-col min-w-0">
-          <span className="text-[10px] text-slate-400 uppercase font-mono tracking-wider">
-            {displayLabel}
-          </span>
-          <span className={`text-xs font-mono font-bold ${colorClass} break-words`}>
-            {value}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-all shrink-0"
-          title={`Copy ${displayLabel}`}
-          onClick={() => handleCopyField(id, value)}
-        >
-          {isCopied ? (
-            <Check className="w-3 h-3 text-emerald-400" />
-          ) : (
-            <Copy className="w-3 h-3" />
-          )}
-        </button>
+  const renderRow = (label: string, value: string, emphasize: boolean) => (
+    <div className="bg-ground px-[13px] py-[11px]">
+      <div className="font-mono text-10 uppercase tracking-wide text-muted mb-[5px]">{label}</div>
+      <div className={`font-mono text-13 text-ink leading-[1.5] ${emphasize ? "font-semibold" : "font-medium"}`}>
+        {value}
       </div>
-    );
-  };
+    </div>
+  );
 
-  const renderScenario = (
-    label: string,
-    scenario: Scenario,
-    Icon: LucideIcon,
-    colorClass: string
-  ) => {
-    return (
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-1.5">
-          <Icon className={`w-3.5 h-3.5 ${colorClass}`} />
-          <h4 className={`text-[11px] font-bold uppercase tracking-wider font-mono ${colorClass}`}>
-            {label}
-          </h4>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          {scenario.confirmationTrigger &&
-            renderField(`${label} Confirmation`, "Confirmation", scenario.confirmationTrigger, "text-cyan-300")}
-          {renderField(`${label} Key Levels`, "Key Levels", scenario.keyLevelsToWatch, "text-amber-300")}
-          {renderField(`${label} Invalidation`, "Invalidation", scenario.invalidationLevel, "text-rose-400")}
-        </div>
+  const renderScenario = (label: string, scenario: Scenario, Icon: LucideIcon, colorClass: string) => (
+    <div className="flex flex-col gap-2">
+      <div className={`flex items-center gap-1.5 font-sans font-bold text-12 tracking-wide uppercase ${colorClass}`}>
+        <Icon className="w-3 h-3" />
+        {label}
       </div>
-    );
-  };
+      <div className="flex flex-col gap-px bg-hairline border border-hairline rounded-row overflow-hidden">
+        {scenario.confirmationTrigger && renderRow("Confirmation", scenario.confirmationTrigger, false)}
+        {renderRow("Key Levels", scenario.keyLevelsToWatch, false)}
+        {renderRow("Invalidation", scenario.invalidationLevel, true)}
+      </div>
+    </div>
+  );
 
   return (
-    <div className="glass-panel rounded-xl p-3.5 border border-slate-800 flex flex-col gap-3 animate-fade-in">
-      {/* Header & Master Copy Action */}
+    <div className="rounded-card bg-raised border border-hairline p-4 flex flex-col gap-3.5 animate-fade-in">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <Target className="w-3.5 h-3.5 text-cyan-400" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">
-            Scenario Matrix
-          </h3>
+        <div className="flex items-center gap-[7px] font-mono text-11 tracking-wide uppercase text-teal-2">
+          <Target className="w-[13px] h-[13px]" />
+          Scenario Matrix
         </div>
 
         <button
           type="button"
-          className="text-[10px] font-medium text-slate-400 hover:text-cyan-300 px-2 py-0.5 rounded bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 flex items-center gap-1 transition-colors"
+          className="flex items-center gap-[5px] px-[9px] py-[5px] rounded-chip bg-raised-2 border border-hairline font-sans font-semibold text-11 text-muted hover:text-ink transition-colors"
           onClick={handleCopyAll}
         >
-          {copiedAll ? (
-            <Check className="w-3 h-3 text-emerald-400" />
-          ) : (
-            <Copy className="w-3 h-3" />
-          )}
+          {copiedAll ? <Check className="w-[11px] h-[11px] text-teal-2" /> : <Copy className="w-[11px] h-[11px]" />}
           <span>{copiedAll ? "Copied!" : "Copy All"}</span>
         </button>
       </div>
 
-      {/* Scenarios */}
-      <div className="flex flex-col gap-3">
-        {bullishScenario &&
-          renderScenario("Bullish Bias", bullishScenario, TrendingUp, "text-emerald-400")}
-        {bearishScenario &&
-          renderScenario("Bearish Bias", bearishScenario, TrendingDown, "text-rose-400")}
+      <div className="flex flex-col gap-4">
+        {bullishScenario && renderScenario("Bullish Bias", bullishScenario, TrendingUp, "text-teal-2")}
+        {bearishScenario && renderScenario("Bearish Bias", bearishScenario, TrendingDown, "text-red")}
       </div>
 
-      <p className="text-[11px] text-slate-500 text-center leading-relaxed">
+      <p className="font-sans italic text-11 text-muted text-center">
         All the prices are indicative and based on the chart analysis.
       </p>
     </div>

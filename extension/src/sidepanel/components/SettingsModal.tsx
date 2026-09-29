@@ -1,9 +1,10 @@
 /**
  * SettingsModal Component
- * Shows the authenticated Google account, plan/usage, and sign out.
+ * Account card, daily usage quota, and an upgrade nudge (visual only — no upgrade flow
+ * exists yet, per the Settings board).
  */
 import type { FunctionalComponent } from "preact";
-import { Settings, X, LogOut } from "lucide-preact";
+import { Settings, X, ArrowRight } from "lucide-preact";
 import type { UserProfile, UsageStatus } from "@alpha/shared";
 
 export interface SettingsModalProps {
@@ -21,6 +22,7 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
 }) => {
   const rem = usage?.scansRemaining ?? 2;
   const max = usage?.maxDailyScans ?? 2;
+  const pct = max > 0 ? Math.max(0, Math.min(100, (rem / max) * 100)) : 0;
 
   const handleBackdropClick = (e: MouseEvent) => {
     if (e.target === e.currentTarget) {
@@ -31,88 +33,79 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 z-50 animate-fade-in"
+      className="fixed inset-0 bg-ground/80 backdrop-blur-sm flex items-center justify-center p-3 z-50 animate-fade-in"
     >
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col">
+      <div className="bg-ground border border-hairline rounded-card w-full max-w-sm overflow-hidden shadow-2xl flex flex-col">
         {/* Modal Header */}
-        <div className="px-4 py-3 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between">
+        <div className="px-4 py-4 border-b border-hairline flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Settings className="w-4 h-4 text-cyan-400" />
-            <h2 className="text-xs font-bold font-mono uppercase tracking-wider text-slate-200">
+            <Settings className="w-[15px] h-[15px] text-muted" />
+            <h2 className="font-mono font-semibold text-12 uppercase tracking-wide text-ink">
               Alpha Settings
             </h2>
           </div>
-          <button
-            type="button"
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800"
-            onClick={onClose}
-          >
-            <X className="w-4 h-4" />
+          <button type="button" aria-label="Close" onClick={onClose} className="p-0 bg-transparent">
+            <X className="w-4 h-4 text-muted" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 space-y-4 text-xs overflow-y-auto max-h-[75vh]">
-          {/* 1. Account & Plan Section */}
-          <div className="bg-slate-950/60 rounded-xl p-3 border border-slate-800/80 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono text-slate-400 uppercase">
-                Authenticated User
-              </span>
-              <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
-                  user?.plan === "PRO"
-                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                    : "bg-slate-800 text-slate-300"
-                }`}
-              >
-                {user?.plan ?? "FREE"} PLAN
+        <div className="p-4 flex flex-col gap-4 overflow-y-auto max-h-[75vh]">
+          {/* Account & Plan */}
+          <div className="bg-raised border border-hairline rounded-card p-[18px]">
+            <div className="flex items-center justify-between mb-3.5">
+              <span className="font-mono text-10 tracking-wide uppercase text-muted">Authenticated User</span>
+              <span className="font-mono text-10 text-teal-2 bg-teal/10 border border-teal/30 px-2 py-[3px] rounded-[5px]">
+                {user?.plan === "PRO" ? "Pro Plan" : "Free Plan"}
               </span>
             </div>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-cyan-900/60 border border-cyan-500/40 flex items-center justify-center font-bold text-cyan-300">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-[38px] h-[38px] rounded-full bg-teal flex items-center justify-center font-display font-semibold text-15 text-ground shrink-0">
                 {user?.name ? user.name.charAt(0).toUpperCase() : "U"}
               </div>
-              <div className="truncate">
-                <p className="font-semibold text-slate-100 truncate">
+              <div className="min-w-0">
+                <div className="font-sans font-semibold text-14 text-ink truncate">
                   {user?.name || "Alpha Trader"}
-                </p>
-                <p className="text-[11px] text-slate-400 truncate">
-                  {user?.email}
-                </p>
+                </div>
+                <div className="font-sans text-12 text-muted truncate">{user?.email}</div>
               </div>
             </div>
             <button
               type="button"
               onClick={onSignOut}
-              className="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700/80 text-rose-300 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full py-2.5 rounded-chip bg-raised-2 border border-hairline text-red font-sans font-semibold text-13 transition-colors hover:border-red/40"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
+              Sign Out
             </button>
           </div>
 
-          {/* 2. Daily Quota Info */}
-          <div className="bg-slate-950/60 rounded-xl p-3 border border-slate-800/80 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono text-slate-400 uppercase">
-                Daily Usage Quota
-              </span>
-              <span
-                className={`text-xs font-mono font-bold ${
-                  rem > 0 ? "text-emerald-400" : "text-rose-400"
-                }`}
-              >
+          {/* Daily Usage Quota */}
+          <div className="bg-raised border border-hairline rounded-card p-[18px]">
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="font-mono text-10 tracking-wide uppercase text-muted">Daily Usage Quota</span>
+              <span className="font-mono text-12 font-semibold text-ink">
                 {rem} / {max} Available
               </span>
             </div>
-            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-cyan-500 rounded-full"
-                style={{ width: `${(rem / max) * 100}%` }}
-              />
+            <div className="h-[5px] bg-raised-2 rounded-[3px] overflow-hidden mb-2.5">
+              <div className="h-full bg-teal" style={{ width: `${pct}%` }} />
             </div>
-            <p className="text-[10px] text-slate-500">Resets daily at 00:00 UTC</p>
+            <div className="font-sans text-11 text-muted">Resets daily at 00:00 UTC.</div>
+          </div>
+
+          {/* Upgrade nudge */}
+          <div className="bg-teal/5 border border-teal/25 rounded-card p-4">
+            <div className="font-sans font-semibold text-13 text-ink mb-[5px]">Need more scans?</div>
+            <div className="font-sans text-12 leading-[1.55] text-muted mb-3">
+              Upgrade for unlimited daily scans and priority analysis.
+            </div>
+            <button
+              type="button"
+              className="inline-flex items-center gap-[5px] bg-transparent p-0 font-sans font-semibold text-12 text-teal-2"
+            >
+              Upgrade plan
+              <ArrowRight className="w-[11px] h-[11px]" />
+            </button>
           </div>
         </div>
       </div>

@@ -5,12 +5,13 @@
  */
 import { useState, useRef, useEffect } from "preact/hooks";
 import type { FunctionalComponent } from "preact";
-import { Sparkles, Send } from "lucide-preact";
+import { Sparkles, Send, ChevronDown } from "lucide-preact";
 import type { ChatMessage, AnalysisResponse } from "@alpha/shared";
 
 export interface ChatBoxProps {
   messages: ChatMessage[];
   isLoading: boolean;
+  streamingMessageId?: string | null;
   analysis?: AnalysisResponse;
   onSendMessage: (text: string) => void;
 }
@@ -109,7 +110,7 @@ function getTailoredQuickPrompts(analysis?: AnalysisResponse): string[] {
 
   if (analysis.verdict === "BULLISH") {
     return [
-      `What should a probable entry zone look like on ${symbol}?`,
+      `What could be a potential entry zone?`,
       `What's driving the ${tf} bullish structure right now?`,
       `Explain the ${tf} EMA & RSI confluence`,
       "How should I size a position on this setup?",
@@ -164,10 +165,17 @@ function getTailoredQuickPrompts(analysis?: AnalysisResponse): string[] {
 export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
   messages,
   isLoading,
+  streamingMessageId,
   analysis,
   onSendMessage,
 }) => {
   const [inputText, setInputText] = useState("");
+  // ChatBox remounts fresh each time it appears (App.tsx only renders it in the
+  // "analyzed" view state). If it mounts already carrying messages, that's a
+  // restored previous analysis's chat history, so start collapsed; a brand-new
+  // scan mounts with an empty thread, so start expanded. Either way, collapse
+  // state is then left entirely to the user via the toggle from here on.
+  const [collapsed, setCollapsed] = useState(() => messages.length > 0);
   const messagesAreaRef = useRef<HTMLDivElement>(null);
 
   const symbol = extractTickerSymbol(analysis?.asset);
@@ -189,89 +197,100 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
     }
   };
 
+  const contextLabel = analysis?.asset
+    ? `${symbol}${analysis.timeframe ? ` · ${analysis.timeframe}` : ""}`
+    : null;
+
   return (
-    <footer className="bg-slate-900/95 backdrop-blur-md border-t border-slate-800 p-3 flex flex-col gap-2 shadow-2xl animate-fade-in shrink-0 z-10">
-      {/* Section Header: Scoped context indicator with symbol only */}
-      <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 px-0.5">
-        <span className="flex items-center gap-1.5 font-bold tracking-wider text-cyan-400 uppercase">
-          <Sparkles className="w-3 h-3 text-cyan-400" />
-          <span>TECHNICAL FOLLOW-UP</span>
+    <footer className="border-t border-hairline px-4 pt-3.5 pb-4 flex flex-col gap-2.5 animate-fade-in shrink-0 z-10">
+      {/* Section Header */}
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-1.5 font-mono text-11 tracking-wide uppercase text-teal-2">
+          <Sparkles className="w-3 h-3" />
+          Technical Follow-Up
         </span>
-        {analysis?.asset && (
-          <span className="text-slate-400 font-semibold">
-            {symbol}
-            {analysis.timeframe ? ` • ${analysis.timeframe}` : ""}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {contextLabel && <span className="font-mono text-10 text-muted">{contextLabel}</span>}
+          <button
+            type="button"
+            aria-label={collapsed ? "Expand follow-up" : "Collapse follow-up"}
+            onClick={() => setCollapsed((c) => !c)}
+            className="flex items-center justify-center w-5 h-5 p-0 bg-transparent shrink-0"
+          >
+            <ChevronDown
+              className={`w-3 h-3 text-muted transition-transform ${collapsed ? "" : "rotate-180"}`}
+            />
+          </button>
+        </div>
       </div>
 
-      {/* Messages Drawer (Collapsible/Scrollable) */}
-      {(messages.length > 0 || isLoading) && (
-        <div
-          ref={messagesAreaRef}
-          className="max-h-48 overflow-y-auto space-y-2 pr-1 text-xs transition-all duration-200"
-        >
-          {messages.map((msg) => {
-            const isUser = msg.role === "user";
-            return (
-              <div
-                key={msg.id}
-                className={`flex flex-col ${
-                  isUser ? "items-end" : "items-start"
-                }`}
-              >
-                <div
-                  className={`max-w-[85%] rounded-xl px-3 py-2 ${
-                    isUser
-                      ? "bg-cyan-600 text-white rounded-br-none"
-                      : "bg-slate-800/90 text-slate-200 border border-slate-700/70 rounded-bl-none"
-                  }`}
-                >
-                  <p className="leading-relaxed whitespace-pre-wrap">
-                    {msg.content}
-                  </p>
-                </div>
-                <span className="text-[9px] text-slate-500 mt-0.5 px-1 font-mono">
-                  {new Date(msg.timestamp).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-              </div>
-            );
-          })}
-
-          {isLoading && (
-            <div className="flex items-center gap-2 text-xs text-slate-400 p-2">
-              <div className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse delay-150" />
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse delay-300" />
-              </div>
-              <span className="text-[11px] font-mono text-cyan-300">
-                Alpha is evaluating market structure...
-              </span>
+      {!collapsed && (
+        <>
+          {/* Messages Drawer */}
+          {messages.length > 0 && (
+            <div
+              ref={messagesAreaRef}
+              className="max-h-48 overflow-y-auto space-y-2.5 pr-1 transition-all duration-200"
+            >
+              {messages.map((msg) => {
+                const isUser = msg.role === "user";
+                const isStreamingThis = msg.id === streamingMessageId;
+                return (
+                  <div key={msg.id} className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}>
+                    <div
+                      className={`max-w-[85%] rounded-xl px-3 py-2 font-sans text-12 leading-[1.55] ${
+                        isUser
+                          ? "bg-teal text-ground font-medium rounded-br-[2px]"
+                          : "bg-raised-2 text-ink border border-hairline rounded-bl-[2px] leading-[1.6]"
+                      }`}
+                    >
+                      {isStreamingThis && msg.content === "" ? (
+                        <span className="inline-flex w-2 h-2 rounded-full bg-teal-2 animate-blink-dot" />
+                      ) : (
+                        <p className="whitespace-pre-wrap">
+                          {msg.content}
+                          {isStreamingThis && (
+                            <span className="inline-block w-1.5 h-1.5 ml-1 rounded-full bg-teal-2 animate-blink-dot align-middle" />
+                          )}
+                        </p>
+                      )}
+                    </div>
+                    {!isStreamingThis && (
+                      <span className="text-10 text-muted mt-0.5 px-1 font-mono">
+                        {new Date(msg.timestamp).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
-        </div>
+
+          {/* Quick Action Chips */}
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
+            {quickPrompts.map((promptText, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className="shrink-0 whitespace-nowrap px-3 py-2 rounded-pill font-sans text-12 text-ink bg-raised-2 border border-hairline hover:border-teal/40 transition-colors"
+                onClick={() => onSendMessage(promptText)}
+              >
+                {promptText}
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
-      {/* Quick Action Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-        {quickPrompts.map((promptText, idx) => (
-          <button
-            key={idx}
-            type="button"
-            className="px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/40 text-slate-300 hover:text-cyan-300 transition-colors shrink-0"
-            onClick={() => onSendMessage(promptText)}
-          >
-            {promptText}
-          </button>
-        ))}
-      </div>
-
-      {/* Input Field & Send Button */}
-      <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
+      {/* Input Field & Send Button — stays visible even when collapsed, so a
+          new question can always be sent without expanding the thread first. */}
+      <form
+        onSubmit={handleSubmit}
+        className="flex items-center gap-2 bg-raised-2 border border-hairline rounded-row pl-3 pr-1.5 py-1.5"
+      >
         <input
           type="text"
           value={inputText}
@@ -282,14 +301,14 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
               : "Ask Alpha a follow-up question..."
           }
           disabled={isLoading}
-          className="flex-1 bg-slate-950/90 border border-slate-800 focus:border-cyan-500/60 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 outline-none transition-colors"
+          className="flex-1 bg-transparent font-sans text-13 text-ink placeholder-muted outline-none border-none"
         />
         <button
           type="submit"
           disabled={isLoading || !inputText.trim()}
-          className="p-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+          className="w-7 h-7 flex items-center justify-center rounded-chip bg-teal disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shrink-0"
         >
-          <Send className="w-4 h-4 text-slate-950" />
+          <Send className="w-3.5 h-3.5 text-ground" />
         </button>
       </form>
     </footer>

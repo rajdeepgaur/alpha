@@ -1,6 +1,7 @@
 /**
  * SignInGate Component
  * Full-panel gate shown until the user is authenticated — no guest mode, no BYOK.
+ * A ghosted, faded-out preview of a real result card fades into the sign-in prompt below it.
  */
 import type { FunctionalComponent } from "preact";
 import { LogIn } from "lucide-preact";
@@ -11,26 +12,46 @@ export interface SignInGateProps {
 
 export const SignInGate: FunctionalComponent<SignInGateProps> = ({ onSignIn }) => {
   return (
-    <div className="flex-1 flex items-center justify-center px-4">
-      <div className="w-full max-w-xs glass-panel rounded-2xl p-6 text-center animate-fade-in">
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-accent-glow p-1 mx-auto mb-4">
-          <span className="font-bold text-lg text-slate-950 font-mono tracking-tighter">α</span>
+    <div className="flex-1 flex flex-col overflow-hidden relative">
+      {/* Ghosted preview, fading into the sign-in card below */}
+      <div className="relative px-4 pt-5">
+        <div className="opacity-30 saturate-[0.7] bg-raised border border-hairline rounded-card p-4">
+          <div className="flex items-center gap-2.5 mb-2.5">
+            <span className="font-sans font-bold text-11 text-ground bg-teal px-2.5 py-[5px] rounded-chip">
+              BULLISH
+            </span>
+            <span className="font-sans font-semibold text-12 text-ink">Bullish Bias</span>
+          </div>
+          <div className="h-[7px] w-[88%] bg-hairline rounded-[3px] mb-1.5" />
+          <div className="h-[7px] w-[64%] bg-hairline rounded-[3px]" />
         </div>
-        <h2 className="text-sm font-bold text-white">Sign in to Alpha</h2>
-        <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-          You'll need to sign in to start scanning charts.
-        </p>
+        <div
+          className="absolute left-0 right-0 bottom-0 h-[120px]"
+          style={{ background: "linear-gradient(to bottom, rgba(11,14,18,0) 0%, #0B0E12 92%)" }}
+        />
+      </div>
 
-        <button
-          type="button"
-          onClick={onSignIn}
-          className="mt-5 w-full py-2.5 px-3 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-bullish-glow transition-all active:scale-98"
-        >
-          <LogIn className="w-3.5 h-3.5" />
-          <span>Sign In / Sign Up</span>
-        </button>
+      <div className="flex-1 flex items-center justify-center px-8 pb-12">
+        <div className="w-full bg-raised border border-hairline rounded-card p-7 text-center shadow-[0_20px_60px_-16px_rgba(0,0,0,0.5)]">
+          <div className="w-11 h-11 rounded-card bg-teal flex items-center justify-center mx-auto mb-[18px]">
+            <span className="font-display font-bold text-19 text-ground">α</span>
+          </div>
+          <h2 className="font-display font-semibold text-17 text-ink">Sign in to Alpha</h2>
+          <p className="mt-2 font-sans text-13 leading-[1.6] text-muted">
+            You'll need to sign in to start scanning charts.
+          </p>
 
-        <p className="mt-4 text-[10px] text-slate-500">2 free scans every day. No credit card.</p>
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="mt-5 w-full py-3 rounded-[9px] bg-teal font-sans font-semibold text-14 text-ground flex items-center justify-center gap-2 transition-opacity hover:opacity-90 active:scale-[0.98]"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            <span>Sign In / Sign Up</span>
+          </button>
+
+          <p className="mt-3 font-mono text-11 text-muted">2 free scans every day · no card</p>
+        </div>
       </div>
     </div>
   );

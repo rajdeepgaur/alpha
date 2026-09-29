@@ -33,6 +33,7 @@ export function useAlphaState() {
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isChatLoading, setIsChatLoading] = useState(false);
+  const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [usage, setUsage] = useState<UsageStatus | null>(null);
@@ -227,7 +228,9 @@ export function useAlphaState() {
     }
   }, [viewState]);
 
-  // Action: Send follow-up chat message
+  // Action: Send follow-up chat message. The assistant's reply streams in
+  // token-by-token — a placeholder message is pushed immediately and its
+  // content is grown in place as chunks arrive from the backend.
   const sendMessage = useCallback(
     async (text: string) => {
       const userMsg: ChatMessage = {
@@ -237,38 +240,43 @@ export function useAlphaState() {
         timestamp: new Date().toISOString(),
       };
 
+      const assistantId = "msg_" + (Date.now() + 1);
+      const assistantMsg: ChatMessage = {
+        id: assistantId,
+        role: "assistant",
+        content: "",
+        timestamp: new Date().toISOString(),
+      };
+
       const updatedWithUser = [...chatMessagesRef.current, userMsg];
-      setChatMessages(updatedWithUser);
+      setChatMessages([...updatedWithUser, assistantMsg]);
       setIsChatLoading(true);
+      setStreamingMessageId(assistantId);
 
       try {
-        const replyText = await apiClient.sendFollowUpMessage(
+        await apiClient.sendFollowUpMessageStream(
           updatedWithUser,
           analysisRef.current || undefined,
-          capturedImageRef.current || undefined
+          capturedImageRef.current || undefined,
+          (chunk) => {
+            setChatMessages((prev) =>
+              prev.map((m) => (m.id === assistantId ? { ...m, content: m.content + chunk } : m))
+            );
+          }
         );
 
-        const assistantMsg: ChatMessage = {
-          id: "msg_" + (Date.now() + 1),
-          role: "assistant",
-          content: replyText,
-          timestamp: new Date().toISOString(),
-        };
-
-        const finalMessages = [...updatedWithUser, assistantMsg];
-        setChatMessages(finalMessages);
-        await setStorage("chatHistory", finalMessages);
+        await setStorage("chatHistory", chatMessagesRef.current);
       } catch (err: any) {
-        const errMsg: ChatMessage = {
-          id: "msg_" + (Date.now() + 1),
-          role: "assistant",
-          content: "Error: " + (err?.message || "Could not generate reply."),
-          timestamp: new Date().toISOString(),
-        };
-        const withError = [...updatedWithUser, errMsg];
-        setChatMessages(withError);
+        setChatMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? { ...m, content: "Error: " + (err?.message || "Could not generate reply.") }
+              : m
+          )
+        );
       } finally {
         setIsChatLoading(false);
+        setStreamingMessageId(null);
       }
     },
     []
@@ -331,6 +339,7 @@ export function useAlphaState() {
     capturedImage,
     chatMessages,
     isChatLoading,
+    streamingMessageId,
     isSettingsOpen,
     user,
     usage,

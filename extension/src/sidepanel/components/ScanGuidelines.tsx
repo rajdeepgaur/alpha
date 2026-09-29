@@ -21,9 +21,9 @@ export const ScanGuidelines: FunctionalComponent = () => {
       {SCAN_GUIDELINES.map((guideline) => (
         <li
           key={guideline}
-          className="flex items-start gap-1.5 text-[10px] text-slate-400 leading-relaxed"
+          className="flex items-start gap-1.5 text-10 text-muted leading-relaxed"
         >
-          <span className="mt-[5px] w-1 h-1 rounded-full bg-cyan-500 flex-shrink-0" />
+          <span className="mt-[5px] w-1 h-1 rounded-full bg-teal-2 flex-shrink-0" />
           <span>{guideline}</span>
         </li>
       ))}

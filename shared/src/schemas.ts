@@ -88,6 +88,7 @@ export const AnalysisResponseSchema = z.object({
 
   message: robustString.optional().describe("Explanation message, especially when chartDetected is false or timeframe < 1 hour"),
   asset: robustString.optional().describe("Asset ticker or symbol identified visually (e.g. 'BTC/USDT', 'NVDA')"),
+  price: robustString.optional().describe("Current/last traded price visible on the chart (e.g. '327.50', '23,148'), as displayed — no currency symbol inference"),
   timeframe: robustString.optional().describe("Active chart timeframe identified visually (e.g. '15m', '1h', '4h', '1D')"),
 
   verdict: z.preprocess((val) => {
@@ -128,10 +129,6 @@ export const ChatRequestSchema = z.object({
   messages: z.array(ChatMessageSchema),
   analysisContext: AnalysisResponseSchema.optional(),
   image: z.string().optional()
-});
-
-export const ChatResponseSchema = z.object({
-  reply: z.string()
 });
 
 export const UserPlanSchema = z.enum(["FREE", "PRO"]);
