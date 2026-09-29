@@ -1,4 +1,5 @@
 import { FastifyPluginAsync } from "fastify";
+import { Readable } from "node:stream";
 import { ChatRequestSchema } from "@alpha/shared";
 import { processBase64Image, ProcessedImage } from "../services/image-processor.js";
 import { aiGateway } from "../services/ai-gateway.js";
@@ -18,32 +19,36 @@ export const chatRoute: FastifyPluginAsync = async (fastify) => {
 
     const { messages, analysisContext, image } = parseResult.data;
 
-    try {
-      let processedImage: ProcessedImage | undefined;
-      if (image) {
-        try {
-          processedImage = processBase64Image(image);
-        } catch {
-          // Optional image decoding error can be ignored or warned
-        }
+    let processedImage: ProcessedImage | undefined;
+    if (image) {
+      try {
+        processedImage = processBase64Image(image);
+      } catch {
+        // Optional image decoding error can be ignored or warned
       }
-
-      // 2. Invoke interactive technical Q&A AI
-      const replyText = await aiGateway.followUpChat({
-        messages,
-        analysisContext,
-        image: processedImage
-      });
-
-      return reply.code(200).send({
-        reply: replyText
-      });
-    } catch (err: any) {
-      request.log.error({ err }, "Follow-up chat failed");
-      return reply.code(500).send({
-        error: "CHAT_FAILED",
-        message: err.message || "Failed to process chat query"
-      });
     }
+
+    // 2. Stream the interactive technical Q&A reply back as plain text chunks.
+    // Once the first chunk is written the response is already committed to
+    // 200 OK, so a failure mid-stream is surfaced as trailing text rather
+    // than an HTTP error status.
+    async function* textChunks() {
+      try {
+        for await (const chunk of aiGateway.followUpChatStream({
+          messages,
+          analysisContext,
+          image: processedImage
+        })) {
+          yield chunk;
+        }
+      } catch (err: any) {
+        request.log.error({ err }, "Follow-up chat stream failed");
+        yield `\n\n[Error: ${err.message || "Failed to generate reply"}]`;
+      }
+    }
+
+    reply.header("Content-Type", "text/plain; charset=utf-8");
+    reply.header("Cache-Control", "no-cache");
+    return reply.send(Readable.from(textChunks()));
   });
 };

@@ -7,7 +7,6 @@ import {
   AnalyzeRequest,
   ChatMessage,
   ChatRequest,
-  ChatResponse,
   UsageStatus,
   UserProfile,
 } from "@alpha/shared";
@@ -79,12 +78,15 @@ export class ApiClient {
   }
 
   /**
-   * Follow-up conversational analysis / Q&A
+   * Follow-up conversational analysis / Q&A. The backend streams the reply
+   * as plain text chunks; each chunk is handed to `onChunk` as it arrives,
+   * and the full accumulated reply is also returned once the stream ends.
    */
-  public async sendFollowUpMessage(
+  public async sendFollowUpMessageStream(
     messages: ChatMessage[],
-    analysisContext?: AnalysisResponse,
-    imageDataUrl?: string
+    analysisContext: AnalysisResponse | undefined,
+    imageDataUrl: string | undefined,
+    onChunk: (chunk: string) => void
   ): Promise<string> {
     const backendUrl = this.getBackendUrl();
 
@@ -105,13 +107,26 @@ export class ApiClient {
       body: JSON.stringify(payload),
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
+    if (!response.ok || !response.body) {
+      const errText = await response.text().catch(() => "Unknown server error");
       throw new Error(`Chat request failed (${response.status}): ${errText}`);
     }
 
-    const data: ChatResponse = await response.json();
-    return data.reply;
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let fullText = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value, { stream: true });
+      if (chunk) {
+        fullText += chunk;
+        onChunk(chunk);
+      }
+    }
+
+    return fullText;
   }
 
   /**

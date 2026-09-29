@@ -5,41 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sign In — Alpha</title>
   <meta name="description" content="Sign in to Alpha with Google to unlock your daily free scans and sync your account." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <header class="sticky top-0 z-30 bg-[#080c14]/90 backdrop-blur-md border-b border-slate-800">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-      <a href="/" class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-accent-glow p-1">
-          <span class="font-bold text-sm text-slate-950 font-mono tracking-tighter">α</span>
-        </div>
-        <span class="text-base font-bold tracking-tight text-white">Alpha</span>
-        <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/50 font-mono font-medium">SWING AI</span>
+  <header class="sticky top-0 z-30 bg-ground/90 backdrop-blur-md border-b border-hairline">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 py-[22px] flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2.5">
+        <span class="font-display font-semibold text-19 text-ink tracking-tight">Alpha</span>
       </a>
     </div>
   </header>
 
   <main class="flex items-center justify-center px-4 py-16">
-    <div id="login-card" hidden class="w-full max-w-sm glass-panel rounded-2xl p-7 animate-fade-in">
+    <div id="login-card" hidden class="w-full max-w-sm bg-raised border border-hairline rounded-card p-7 animate-fade-in">
       <div class="text-center mb-6">
-        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-accent-glow p-1 mx-auto mb-4">
-          <span class="font-bold text-lg text-slate-950 font-mono tracking-tighter">α</span>
+        <div class="w-12 h-12 rounded-card bg-teal flex items-center justify-center mx-auto mb-4">
+          <span class="font-display font-bold text-lg text-ground">α</span>
         </div>
-        <h1 class="text-lg font-bold text-white">Sign in to Alpha</h1>
-        <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+        <h1 class="font-display font-semibold text-17 text-ink">Sign in to Alpha</h1>
+        <p class="mt-2 text-13 text-muted leading-relaxed">
           Sign in with Google to unlock your daily free scans and sync your account.
         </p>
       </div>
 
-      <p id="login-error" hidden class="mb-4 text-center text-xs text-rose-300 bg-rose-950/40 border border-rose-800/50 rounded-lg py-2 px-3">
+      <p id="login-error" hidden class="mb-4 text-center text-11 text-red bg-red/10 border border-red/30 rounded-row py-2 px-3">
         Sign-in didn't complete. Please try again.
       </p>
 
       <button
         id="google-signin-btn"
         type="button"
-        class="w-full py-2.5 px-3 rounded-lg bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+        class="w-full py-2.5 px-3 rounded-chip bg-white hover:bg-slate-100 text-slate-900 font-bold text-13 flex items-center justify-center gap-2 shadow-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
       >
         <svg class="w-4 h-4" viewBox="0 0 24 24">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -50,21 +49,21 @@
         <span>Sign in with Google</span>
       </button>
 
-      <p class="mt-5 text-center text-[11px] text-slate-500 leading-relaxed">
+      <p class="mt-5 text-center text-11 text-muted leading-relaxed">
         By continuing, you agree to Alpha's
-        <a href="/terms" class="text-slate-400 hover:text-cyan-400 underline underline-offset-2">Terms of Service</a>
+        <a href="/terms" class="text-muted hover:text-teal-2 underline underline-offset-2">Terms of Service</a>
         and
-        <a href="/privacy" class="text-slate-400 hover:text-cyan-400 underline underline-offset-2">Privacy Policy</a>.
+        <a href="/privacy" class="text-muted hover:text-teal-2 underline underline-offset-2">Privacy Policy</a>.
       </p>
     </div>
   </main>
 
-  <footer class="border-t border-slate-800/60">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+  <footer class="border-t border-hairline">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-muted">
       <span>&copy; 2026 Alpha</span>
-      <div class="flex items-center gap-4">
-        <a href="/privacy" class="hover:text-slate-300 transition-colors">Privacy</a>
-        <a href="/terms" class="hover:text-slate-300 transition-colors">Terms</a>
+      <div class="flex items-center gap-5">
+        <a href="/privacy" class="hover:text-ink transition-colors">Privacy</a>
+        <a href="/terms" class="hover:text-ink transition-colors">Terms</a>
       </div>
     </div>
   </footer>

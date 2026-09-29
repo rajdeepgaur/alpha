@@ -8,47 +8,39 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: "#080c14",
-        surface: {
-          DEFAULT: "#0f172a",
-          secondary: "#162032",
-          tertiary: "#1e293b",
-          border: "#334155",
+        ground: "#0B0E12",
+        raised: "#12161C",
+        "raised-2": "#171C24",
+        ink: "#E8ECEF",
+        muted: "#8B96A1",
+        hairline: "rgba(232,236,239,0.1)",
+        teal: {
+          DEFAULT: "#1C9873",
+          2: "#22AB81",
         },
-        bullish: {
-          DEFAULT: "#10b981",
-          hover: "#059669",
-          muted: "rgba(16, 185, 129, 0.15)",
-          border: "rgba(16, 185, 129, 0.3)",
-        },
-        bearish: {
-          DEFAULT: "#ef4444",
-          hover: "#dc2626",
-          muted: "rgba(239, 68, 68, 0.15)",
-          border: "rgba(239, 68, 68, 0.3)",
-        },
-        neutral: {
-          DEFAULT: "#f59e0b",
-          hover: "#d97706",
-          muted: "rgba(245, 158, 11, 0.15)",
-          border: "rgba(245, 158, 11, 0.3)",
-        },
-        accent: {
-          DEFAULT: "#06b6d4",
-          hover: "#0891b2",
-          muted: "rgba(6, 182, 212, 0.15)",
-          border: "rgba(6, 182, 212, 0.3)",
-        }
+        red: "#E5484D",
+        amber: "#E5A445",
       },
       fontFamily: {
-        mono: ["JetBrains Mono", "Fira Code", "ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
+        display: ["Space Grotesk", "system-ui", "sans-serif"],
+        sans: ["Public Sans", "system-ui", "sans-serif"],
+        mono: ["IBM Plex Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
-      boxShadow: {
-        'bullish-glow': '0 0 20px -3px rgba(16, 185, 129, 0.35)',
-        'bearish-glow': '0 0 20px -3px rgba(239, 68, 68, 0.35)',
-        'neutral-glow': '0 0 20px -3px rgba(245, 158, 11, 0.35)',
-        'accent-glow': '0 0 20px -3px rgba(6, 182, 212, 0.35)',
-      }
+      fontSize: {
+        10: ["10px", "1.4"],
+        11: ["11px", "1.5"],
+        12: ["12px", "1.5"],
+        13: ["13px", "1.5"],
+        14: ["14px", "1.5"],
+        15: ["15px", "1.4"],
+        17: ["17px", "1.3"],
+        19: ["19px", "1.2"],
+      },
+      borderRadius: {
+        chip: "7px",
+        card: "12px",
+        row: "8px",
+      },
     },
   },
   plugins: [],

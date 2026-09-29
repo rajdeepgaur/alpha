@@ -5,7 +5,7 @@
 /* Alpha website theme — mirrors extension/src/sidepanel/styles.css for visual parity */
 @layer base {
   body {
-    @apply bg-[#080c14] text-slate-100 font-sans antialiased;
+    @apply bg-ground text-ink font-sans antialiased;
     margin: 0;
     padding: 0;
     width: 100%;
@@ -28,23 +28,16 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #080c14;
+  background: #0B0E12;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #171C24;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
-}
-
-.glass-panel {
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(51, 65, 85, 0.45);
+  background: #8B96A1;
 }
 
 @keyframes fadeIn {
@@ -60,4 +53,25 @@
 
 .animate-fade-in {
   animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes marqueeScroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marqueeScroll 40s linear infinite;
+  will-change: transform;
+}
+
+/* Fades the marquee's edges to transparent so content doesn't hard-pop in
+   and out at the container boundary. */
+.marquee-fade {
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
 }

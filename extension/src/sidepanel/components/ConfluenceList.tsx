@@ -1,78 +1,62 @@
 /**
  * ConfluenceList Component
- * Displays technical confluences: Trend, Patterns, and Indicators.
+ * "Technical Confluences" — Market Structure / Formations & Patterns / Technical Indicators,
+ * all inside one hairline-bordered grid (same visual weight as the Scenario Matrix above it).
+ * Indicator items are neutral-toned boxes, never tinted to the verdict color.
  */
 import type { FunctionalComponent } from "preact";
-import {
-  Compass,
-  TrendingUp,
-  BarChart2,
-  Zap,
-} from "lucide-preact";
+import { Compass } from "lucide-preact";
 import type { TechnicalConfluences } from "@alpha/shared";
 
 export interface ConfluenceListProps {
   confluences?: TechnicalConfluences;
 }
 
-export const ConfluenceList: FunctionalComponent<ConfluenceListProps> = ({
-  confluences,
-}) => {
+export const ConfluenceList: FunctionalComponent<ConfluenceListProps> = ({ confluences }) => {
+  if (!confluences) return null;
+
   return (
-    <div className="glass-panel rounded-xl p-3.5 border border-slate-800 flex flex-col gap-3 animate-fade-in">
-      {/* Section Header */}
-      <div className="flex items-center gap-1.5">
-        <Compass className="w-3.5 h-3.5 text-emerald-400" />
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">
-          Technical Confluences
-        </h3>
+    <div className="rounded-card bg-raised border border-hairline p-4 animate-fade-in">
+      <div className="flex items-center gap-[7px] font-mono text-11 tracking-wide uppercase text-teal-2 mb-3.5">
+        <Compass className="w-[13px] h-[13px]" />
+        Technical Confluences
       </div>
 
-      {confluences && (
-        <div className="space-y-2.5 text-xs">
-          {/* 1. Market Trend */}
-          {confluences.trend && (
-            <div className="bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/80">
-              <div className="flex items-center gap-1.5 text-slate-400 text-[11px] font-mono uppercase mb-1">
-                <TrendingUp className="w-3 h-3 text-cyan-400" />
-                <span>Market Structure</span>
-              </div>
-              <p className="text-slate-200 font-medium">{confluences.trend}</p>
-            </div>
-          )}
+      <div className="flex flex-col gap-px bg-hairline border border-hairline rounded-row overflow-hidden">
+        {confluences.trend && (
+          <div className="bg-ground px-[13px] py-[11px]">
+            <div className="font-mono text-10 uppercase tracking-wide text-muted mb-[5px]">Market Structure</div>
+            <div className="font-sans text-13 leading-[1.6] text-ink/80">{confluences.trend}</div>
+          </div>
+        )}
 
-          {/* 2. Patterns */}
-          {confluences.patterns && (
-            <div className="bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/80">
-              <div className="flex items-center gap-1.5 text-slate-400 text-[11px] font-mono uppercase mb-1">
-                <BarChart2 className="w-3 h-3 text-emerald-400" />
-                <span>Formations & Patterns</span>
-              </div>
-              <p className="text-slate-200">{confluences.patterns}</p>
+        {confluences.patterns && (
+          <div className="bg-ground px-[13px] py-[11px]">
+            <div className="font-mono text-10 uppercase tracking-wide text-muted mb-[5px]">
+              Formations &amp; Patterns
             </div>
-          )}
+            <div className="font-sans text-13 leading-[1.6] text-ink/80">{confluences.patterns}</div>
+          </div>
+        )}
 
-          {/* 3. Indicator Signals */}
-          {confluences.indicators && confluences.indicators.length > 0 && (
-            <div className="bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/80">
-              <div className="flex items-center gap-1.5 text-slate-400 text-[11px] font-mono uppercase mb-1.5">
-                <Zap className="w-3 h-3 text-cyan-400" />
-                <span>Technical Indicators</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {confluences.indicators.map((ind, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-block px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-cyan-300 font-mono text-[11px]"
-                  >
-                    {ind}
-                  </span>
-                ))}
-              </div>
+        {confluences.indicators && confluences.indicators.length > 0 && (
+          <div className="bg-ground px-[13px] py-[11px]">
+            <div className="font-mono text-10 uppercase tracking-wide text-muted mb-[7px]">
+              Technical Indicators
             </div>
-          )}
-        </div>
-      )}
+            <div className="flex flex-col gap-1.5">
+              {confluences.indicators.map((ind, idx) => (
+                <div
+                  key={idx}
+                  className="bg-raised-2 border border-hairline rounded-chip px-[11px] py-[9px] font-sans text-12 leading-[1.55] text-ink/80"
+                >
+                  {ind}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
