@@ -7,7 +7,16 @@ import { sendToExtension } from "./extension-bridge.js";
   const params = new URLSearchParams(location.search);
   const source = params.get("source") === "extension" ? "extension" : undefined;
 
+  // Names the real cause of a long wait (the backend's free-tier instance
+  // spinning up from idle) rather than leaving the loader looking stuck.
+  const slowLoadTimer = setTimeout(() => {
+    if (statusEl) {
+      statusEl.textContent = "Still connecting — the server is waking up from idle, this can take up to a minute.";
+    }
+  }, 5000);
+
   function fail() {
+    clearTimeout(slowLoadTimer);
     if (statusEl) statusEl.textContent = "Sign-in didn't complete. Redirecting...";
     location.replace("/login?error=auth_failed");
   }
@@ -23,6 +32,7 @@ import { sendToExtension } from "./extension-bridge.js";
     // plugin re-signs unsigned tokens server-side before verifying).
     const { data } = await authClient.getSession();
     if (!data) return fail();
+    clearTimeout(slowLoadTimer);
 
     const token = data.session.token;
 

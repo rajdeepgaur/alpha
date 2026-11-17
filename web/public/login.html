@@ -20,6 +20,13 @@
   </header>
 
   <main class="flex items-center justify-center px-4 py-16">
+    <div id="login-loading" class="text-center">
+      <div class="w-10 h-10 rounded-card bg-teal flex items-center justify-center mx-auto mb-4 animate-pulse">
+        <span class="font-display font-bold text-15 text-ground">α</span>
+      </div>
+      <p id="login-status-text" class="text-13 text-muted">Checking your sign-in status...</p>
+    </div>
+
     <div id="login-card" hidden class="w-full max-w-sm bg-raised border border-hairline rounded-card p-7 animate-fade-in">
       <div class="text-center mb-6">
         <div class="w-12 h-12 rounded-card bg-teal flex items-center justify-center mx-auto mb-4">
