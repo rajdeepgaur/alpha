@@ -17,7 +17,17 @@ const EnvSchema = z.object({
   BETTER_AUTH_URL: z.string().min(1, "BETTER_AUTH_URL is required"),
   GOOGLE_CLIENT_ID: z.string().min(1, "GOOGLE_CLIENT_ID is required"),
   GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
-  WEB_ORIGIN: z.string().min(1, "WEB_ORIGIN is required")
+  WEB_ORIGIN: z.string().min(1, "WEB_ORIGIN is required"),
+  // Comma-separated emails allowed to create an account. Empty = open sign-up.
+  ALLOWED_EMAILS: z
+    .string()
+    .default("")
+    .transform((val) =>
+      val
+        .split(",")
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean)
+    )
 });
 
 const parsed = EnvSchema.safeParse(process.env);
