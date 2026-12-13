@@ -6,7 +6,6 @@ import { sendToExtension } from "./extension-bridge.js";
   var avatarEl = document.getElementById("profile-avatar");
   var nameEl = document.getElementById("profile-name");
   var emailEl = document.getElementById("profile-email");
-  var planBadgeEl = document.getElementById("profile-plan-badge");
   var scanCountEl = document.getElementById("profile-scan-count");
   var usageBarEl = document.getElementById("profile-usage-bar");
   var errorEl = document.getElementById("profile-error");
@@ -50,14 +49,6 @@ import { sendToExtension } from "./extension-bridge.js";
 
     clearSkeleton(emailEl);
     emailEl.textContent = user.email;
-
-    clearSkeleton(planBadgeEl);
-    planBadgeEl.textContent = user.plan + " PLAN";
-    planBadgeEl.className =
-      "px-1.5 py-0.5 rounded text-10 font-mono font-bold " +
-      (user.plan === "PRO"
-        ? "bg-amber/20 text-amber border border-amber/40"
-        : "bg-raised-2 text-muted");
 
     clearSkeleton(scanCountEl);
     scanCountEl.textContent = usage.isPro

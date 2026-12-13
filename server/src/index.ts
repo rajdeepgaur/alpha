@@ -91,13 +91,22 @@ server.get("/api/v1/health", async () => {
 
 // Global error handler. Must be set before the routes are registered: a route
 // plugin keeps whichever handler exists when it loads.
-server.setErrorHandler((error: FastifyError, _request, reply) => {
-  server.log.error(error);
+server.setErrorHandler((error: FastifyError, request, reply) => {
   const statusCode = error.statusCode || 500;
-  reply.code(statusCode).send({
-    error: error.name || "InternalServerError",
-    message: error.message || "An unexpected error occurred"
-  });
+
+  if (statusCode >= 500) {
+    // The real message stays in the log: it can hold database, query or Gemini detail.
+    request.log.error(error);
+    reply.code(statusCode).send({
+      error: "InternalServerError",
+      message: "An unexpected error occurred"
+    });
+    return;
+  }
+
+  // The client's mistake, not ours: one line, no stack
+  request.log.info({ statusCode, errorName: error.name }, error.message);
+  reply.code(statusCode).send({ error: error.name, message: error.message });
 });
 
 // Better Auth's own basePath ("/api/auth") is mounted at the root, not under
