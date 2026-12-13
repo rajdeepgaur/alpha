@@ -38,7 +38,12 @@ export async function checkAndIncrementQuota(userId: string, dailyScanLimit: num
   return result.rows.length > 0; // false if the resolved limit is already consumed today
 }
 
-export async function quotaGuard(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+/**
+ * Counts one scan against the user's daily limit. Call it only once the request
+ * body is known to be valid. Returns false, with the 429 already sent, if the
+ * limit is used up.
+ */
+export async function consumeDailyScan(request: FastifyRequest, reply: FastifyReply): Promise<boolean> {
   const user = request.user!;
   const entitlement = await getEntitlement(user.id);
   const allowed = await checkAndIncrementQuota(user.id, entitlement.dailyScanLimit);
@@ -49,4 +54,6 @@ export async function quotaGuard(request: FastifyRequest, reply: FastifyReply): 
       message: "Daily scan limit reached. Try again tomorrow."
     });
   }
+
+  return allowed;
 }

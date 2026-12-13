@@ -218,9 +218,8 @@ export function useAlphaState() {
         await setStorage("lastAnalysis", finalizedAnalysis);
       }
 
-      // 3. Refresh usage quota
-      const updatedUsage = await apiClient.fetchUsageStatus();
-      setUsage(updatedUsage);
+      // 3. Refresh usage quota (a failure here must not replace the scan result)
+      apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
     } catch (err: any) {
       console.error("Scan error:", err);
       setViewState("error");

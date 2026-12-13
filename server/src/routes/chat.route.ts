@@ -14,12 +14,12 @@ const chatRateLimit = {
   // after `authenticate` has set request.user.
   hook: "preHandler" as const,
   keyGenerator: (request: FastifyRequest) => request.user!.id,
-  // Fastify sends this object as the 429 response body.
-  errorResponseBuilder: (_request: FastifyRequest, context: { statusCode: number; after: string }) => ({
-    statusCode: context.statusCode,
-    error: "RATE_LIMITED",
-    message: `Too many messages. Try again in ${context.after}.`
-  })
+  // The global error handler uses `name` as the response's `error` code.
+  errorResponseBuilder: (_request: FastifyRequest, context: { statusCode: number; after: string }) =>
+    Object.assign(new Error(`Too many messages. Try again in ${context.after}.`), {
+      name: "RATE_LIMITED",
+      statusCode: context.statusCode
+    })
 };
 
 export const chatRoute: FastifyPluginAsync = async (fastify) => {

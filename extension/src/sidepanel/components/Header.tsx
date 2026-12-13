@@ -28,9 +28,7 @@ export const Header: FunctionalComponent<HeaderProps> = ({
   onAnalyze,
   onOpenSettings,
 }) => {
-  const remaining = usage?.scansRemaining ?? 2;
-  const max = usage?.maxDailyScans ?? 2;
-  const isLow = remaining <= 0;
+  const isLow = usage !== null && !usage.isPro && usage.scansRemaining <= 0;
   const hasResult = Boolean(asset || timeframe);
 
   return (
@@ -40,19 +38,15 @@ export const Header: FunctionalComponent<HeaderProps> = ({
         <span className="font-display font-semibold text-15 text-ink">Alpha</span>
 
         <div className="flex items-center gap-2.5">
-          {usage?.isPro ? (
-            <div className="flex items-center gap-1.5 font-mono text-11 text-amber">
-              <span className="w-[5px] h-[5px] rounded-full bg-amber inline-block" />
-              PRO
-            </div>
-          ) : (
+          {/* Nothing until real usage has loaded */}
+          {usage && (
             <div
               className={`flex items-center gap-1.5 font-mono text-11 ${isLow ? "text-red" : "text-muted"}`}
             >
               <span
                 className={`w-[5px] h-[5px] rounded-full inline-block ${isLow ? "bg-red" : "bg-teal-2"}`}
               />
-              {remaining}/{max} Free
+              {usage.isPro ? "Unlimited scans" : `${usage.scansRemaining}/${usage.maxDailyScans} scans`}
             </div>
           )}
 

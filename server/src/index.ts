@@ -89,16 +89,8 @@ server.get("/api/v1/health", async () => {
   };
 });
 
-// Better Auth's own basePath ("/api/auth") is mounted at the root, not under
-// /api/v1 — its own built-in rate limiting covers these endpoints.
-await server.register(authRoute);
-
-// Register API v1 Route Handlers
-await server.register(analyzeRoute, { prefix: "/api/v1" });
-await server.register(chatRoute, { prefix: "/api/v1" });
-await server.register(userRoute, { prefix: "/api/v1" });
-
-// Global Error Handler
+// Global error handler. Must be set before the routes are registered: a route
+// plugin keeps whichever handler exists when it loads.
 server.setErrorHandler((error: FastifyError, _request, reply) => {
   server.log.error(error);
   const statusCode = error.statusCode || 500;
@@ -107,6 +99,15 @@ server.setErrorHandler((error: FastifyError, _request, reply) => {
     message: error.message || "An unexpected error occurred"
   });
 });
+
+// Better Auth's own basePath ("/api/auth") is mounted at the root, not under
+// /api/v1 — its own built-in rate limiting covers these endpoints.
+await server.register(authRoute);
+
+// Register API v1 Route Handlers
+await server.register(analyzeRoute, { prefix: "/api/v1" });
+await server.register(chatRoute, { prefix: "/api/v1" });
+await server.register(userRoute, { prefix: "/api/v1" });
 
 /**
  * Start Fastify Server

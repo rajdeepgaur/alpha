@@ -3,10 +3,10 @@ import { AnalyzeRequestSchema } from "@alpha/shared";
 import { processBase64Image } from "../services/image-processor.js";
 import { aiGateway } from "../services/ai-gateway.js";
 import { authenticate } from "../middleware/auth.js";
-import { quotaGuard } from "../middleware/quota.js";
+import { consumeDailyScan } from "../middleware/quota.js";
 
 export const analyzeRoute: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/analyze", { preHandler: [authenticate, quotaGuard] }, async (request, reply) => {
+  fastify.post("/analyze", { preHandler: [authenticate] }, async (request, reply) => {
     // 1. Validate incoming request body
     const parseResult = AnalyzeRequestSchema.safeParse(request.body);
     if (!parseResult.success) {
@@ -19,11 +19,14 @@ export const analyzeRoute: FastifyPluginAsync = async (fastify) => {
 
     const { image, mimeType, timeframeHint, assetHint } = parseResult.data;
 
+    // 2. Count the scan only now, so a bad request never uses one up
+    if (!(await consumeDailyScan(request, reply))) return reply;
+
     try {
-      // 2. Process & sanitize base64 image
+      // 3. Process & sanitize base64 image
       const processedImage = processBase64Image(image, mimeType);
 
-      // 3. Run Multimodal AI Vision Analysis
+      // 4. Run Multimodal AI Vision Analysis
       const analysis = await aiGateway.analyzeChart({
         image: processedImage,
         assetHint,

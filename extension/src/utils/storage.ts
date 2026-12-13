@@ -15,14 +15,7 @@ export interface StorageData {
 const DEFAULT_STORAGE: StorageData = {
   authToken: null,
   userProfile: null,
-  usageStatus: {
-    userId: "guest",
-    date: new Date().toISOString().slice(0, 10),
-    scanCount: 0,
-    maxDailyScans: 2,
-    scansRemaining: 2,
-    isPro: false,
-  },
+  usageStatus: null,
   lastAnalysis: null,
   lastCapturedImage: null,
   chatHistory: [],
