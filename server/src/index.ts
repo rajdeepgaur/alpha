@@ -24,6 +24,27 @@ const server = Fastify({
 // Register Sensible Fastify utilities
 await server.register(sensible);
 
+// Global error handler. Must be set before CORS and the routes are registered:
+// each route, including the CORS plugin's preflight route, keeps whichever
+// handler exists when it loads.
+server.setErrorHandler((error: FastifyError, request, reply) => {
+  const statusCode = error.statusCode || 500;
+
+  if (statusCode >= 500) {
+    // The real message stays in the log: it can hold database, query or Gemini detail.
+    request.log.error(error);
+    reply.code(statusCode).send({
+      error: "InternalServerError",
+      message: "An unexpected error occurred"
+    });
+    return;
+  }
+
+  // The client's mistake, not ours: one line, no stack
+  request.log.info({ statusCode, errorName: error.name }, error.message);
+  reply.code(statusCode).send({ error: error.name, message: error.message });
+});
+
 // Configure CORS for the Alpha website and the Alpha Chrome extension only
 await server.register(cors, {
   origin: (origin, cb) => {
@@ -45,18 +66,20 @@ await server.register(cors, {
       return;
     }
 
-    // Allow localhost and local IP origins for development
+    // Allow localhost and local IP origins for development, never in production
     if (
-      origin.startsWith("http://localhost:") ||
-      origin.startsWith("http://127.0.0.1:") ||
-      origin.startsWith("https://localhost:") ||
-      origin.startsWith("https://127.0.0.1:")
+      env.NODE_ENV !== "production" &&
+      (origin.startsWith("http://localhost:") ||
+        origin.startsWith("http://127.0.0.1:") ||
+        origin.startsWith("https://localhost:") ||
+        origin.startsWith("https://127.0.0.1:"))
     ) {
       cb(null, true);
       return;
     }
 
-    cb(new Error("Not allowed by CORS"), false);
+    // Reject with an error, not cb(null, false), which would still run the route
+    cb(server.httpErrors.forbidden("Not allowed by CORS"), false);
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
@@ -87,26 +110,6 @@ server.get("/api/v1/health", async () => {
     version: "1.0.0",
     timestamp: new Date().toISOString()
   };
-});
-
-// Global error handler. Must be set before the routes are registered: a route
-// plugin keeps whichever handler exists when it loads.
-server.setErrorHandler((error: FastifyError, request, reply) => {
-  const statusCode = error.statusCode || 500;
-
-  if (statusCode >= 500) {
-    // The real message stays in the log: it can hold database, query or Gemini detail.
-    request.log.error(error);
-    reply.code(statusCode).send({
-      error: "InternalServerError",
-      message: "An unexpected error occurred"
-    });
-    return;
-  }
-
-  // The client's mistake, not ours: one line, no stack
-  request.log.info({ statusCode, errorName: error.name }, error.message);
-  reply.code(statusCode).send({ error: error.name, message: error.message });
 });
 
 // Better Auth's own basePath ("/api/auth") is mounted at the root, not under
