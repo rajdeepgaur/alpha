@@ -66,11 +66,13 @@ const NOT_INVITED_ERROR = "signup_disabled";
       errorCallbackURL.searchParams.delete("error");
       errorCallbackURL.searchParams.delete("error_description");
 
-      await authClient.signIn.social({
+      const { error } = await authClient.signIn.social({
         provider: "google",
         callbackURL: callbackURL.toString(),
         errorCallbackURL: errorCallbackURL.toString()
       });
+      // An HTTP error (e.g. a 429) is returned, not thrown.
+      if (error) throw error;
     } catch (err) {
       console.error("Google sign-in failed:", err);
       showError();

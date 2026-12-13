@@ -6,10 +6,35 @@ import { env } from "./config/env.js";
 import { analyzeRoute } from "./routes/analyze.route.js";
 import { chatRoute } from "./routes/chat.route.js";
 import { authRoute } from "./routes/auth.route.js";
+import { authTokenRoute } from "./routes/auth-token.route.js";
 import { userRoute } from "./routes/user.route.js";
-import { ALPHA_EXTENSION_ID } from "./lib/auth.js";
+import { ALPHA_EXTENSION_ID, cutQueryParams } from "./lib/auth.js";
 
 const ALPHA_EXTENSION_ORIGIN = `chrome-extension://${ALPHA_EXTENSION_ID}`;
+
+/**
+ * The parts of a 5xx error that are safe to log. A failed query carries its
+ * parameters (session tokens included) in the message, the stack, its own
+ * fields and any error wrapping it, so copy only what's listed here.
+ */
+function toLoggableError(error: Error): Record<string, unknown> {
+  const { code } = error as { code?: unknown };
+  const message = cutQueryParams(error.message);
+  // The stack opens with the message, so take the frames from after it.
+  const stack = error.stack ?? "";
+  const messageStart = stack.indexOf(error.message);
+  const frames =
+    messageStart === -1 ? cutQueryParams(stack) : stack.slice(messageStart + error.message.length).trimStart();
+
+  return {
+    // Pino's error serializer reads the error's class from here.
+    constructor: error.constructor,
+    message,
+    ...(code !== undefined && { code }),
+    stack: `${error.name}: ${message}${frames && `\n    ${frames}`}`,
+    ...(error.cause instanceof Error && { cause: toLoggableError(error.cause) })
+  };
+}
 
 /**
  * Instantiate Fastify Application Server
@@ -32,7 +57,7 @@ server.setErrorHandler((error: FastifyError, request, reply) => {
 
   if (statusCode >= 500) {
     // The real message stays in the log: it can hold database, query or Gemini detail.
-    request.log.error(error);
+    request.log.error({ err: toLoggableError(error) }, cutQueryParams(error.message));
     reply.code(statusCode).send({
       error: "InternalServerError",
       message: "An unexpected error occurred"
@@ -120,6 +145,7 @@ await server.register(authRoute);
 await server.register(analyzeRoute, { prefix: "/api/v1" });
 await server.register(chatRoute, { prefix: "/api/v1" });
 await server.register(userRoute, { prefix: "/api/v1" });
+await server.register(authTokenRoute, { prefix: "/api/v1" });
 
 /**
  * Start Fastify Server

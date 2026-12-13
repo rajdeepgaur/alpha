@@ -30,11 +30,37 @@ export class ApiClient {
     );
   }
 
-  private async getHeaders(): Promise<Record<string, string>> {
+  /**
+   * `fetch` with the stored bearer token. A 401 means the token is dead (signed
+   * out elsewhere, expired, or an old unsigned one), so it's dropped here.
+   */
+  private async authedFetch(url: string, init: RequestInit = {}): Promise<Response> {
     const token = await getStorage("authToken");
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
-    return headers;
+
+    // Chrome would otherwise attach the website's session cookie (the extension has
+    // host permission), and the server would accept that in place of a dead token.
+    const response = await fetch(url, { ...init, headers, credentials: "omit" });
+    if (response.status === 401 && token) await this.clearRejectedToken(token);
+    return response;
+  }
+
+  /**
+   * Clears the rejected token and everything tied to that account. The side
+   * panel watches `authToken` in storage and shows sign-in once it's gone.
+   */
+  private async clearRejectedToken(rejected: string): Promise<void> {
+    // A fresh sign-in may have replaced the token while the request was in flight.
+    if ((await getStorage("authToken")) !== rejected) return;
+
+    await Promise.all([
+      setStorage("authToken", null),
+      setStorage("userProfile", null),
+      setStorage("lastAnalysis", null),
+      setStorage("lastCapturedImage", null),
+      setStorage("chatHistory", []),
+    ]);
   }
 
   /**
@@ -57,10 +83,8 @@ export class ApiClient {
       assetHint,
     };
 
-    const headers = await this.getHeaders();
-    const response = await fetch(`${backendUrl}/api/v1/analyze`, {
+    const response = await this.authedFetch(`${backendUrl}/api/v1/analyze`, {
       method: "POST",
-      headers,
       body: JSON.stringify(payload),
     });
 
@@ -100,10 +124,8 @@ export class ApiClient {
       image: base64Data,
     };
 
-    const headers = await this.getHeaders();
-    const response = await fetch(`${backendUrl}/api/v1/chat`, {
+    const response = await this.authedFetch(`${backendUrl}/api/v1/chat`, {
       method: "POST",
-      headers,
       body: JSON.stringify(payload),
     });
 
@@ -139,9 +161,7 @@ export class ApiClient {
    */
   public async validateSession(): Promise<UserProfile | null> {
     const backendUrl = this.getBackendUrl();
-    const headers = await this.getHeaders();
-
-    const response = await fetch(`${backendUrl}/api/v1/user/me`, { headers });
+    const response = await this.authedFetch(`${backendUrl}/api/v1/user/me`);
     if (response.status === 401) return null;
     if (!response.ok) {
       throw new Error(`Failed to validate session (${response.status})`);
@@ -156,9 +176,7 @@ export class ApiClient {
    */
   public async fetchUsageStatus(): Promise<UsageStatus> {
     const backendUrl = this.getBackendUrl();
-    const headers = await this.getHeaders();
-
-    const response = await fetch(`${backendUrl}/api/v1/user/usage`, { headers });
+    const response = await this.authedFetch(`${backendUrl}/api/v1/user/usage`);
     if (!response.ok) {
       const cached = await getStorage("usageStatus");
       if (cached) return cached;
