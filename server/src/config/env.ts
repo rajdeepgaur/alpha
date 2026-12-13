@@ -27,7 +27,9 @@ const EnvSchema = z.object({
         .split(",")
         .map((email) => email.trim().toLowerCase())
         .filter(Boolean)
-    )
+    ),
+  // Scans per user per UTC day, unless a subscriptions row sets its own limit.
+  FREE_DAILY_SCAN_LIMIT: z.coerce.number().int().positive().default(10)
 });
 
 const parsed = EnvSchema.safeParse(process.env);

@@ -1,17 +1,16 @@
 import { eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import { dailyUsage, subscriptions } from "../db/schema.js";
-
-// No `subscriptions` row means FREE plan at this default — rows are only
-// created when a user actually upgrades.
-const FREE_DAILY_LIMIT = 50;
 
 export interface Entitlement {
   plan: string;
   dailyScanLimit: number | null;
 }
 
+// No `subscriptions` row means FREE plan at the env default — rows are only
+// created when a user actually upgrades.
 export async function getEntitlement(userId: string): Promise<Entitlement> {
   const [row] = await db
     .select({ plan: subscriptions.plan, dailyScanLimit: subscriptions.dailyScanLimit })
@@ -19,7 +18,7 @@ export async function getEntitlement(userId: string): Promise<Entitlement> {
     .where(eq(subscriptions.userId, userId))
     .limit(1);
 
-  return row ?? { plan: "FREE", dailyScanLimit: FREE_DAILY_LIMIT };
+  return row ?? { plan: "FREE", dailyScanLimit: env.FREE_DAILY_SCAN_LIMIT };
 }
 
 export async function checkAndIncrementQuota(userId: string, dailyScanLimit: number | null): Promise<boolean> {
@@ -47,7 +46,7 @@ export async function quotaGuard(request: FastifyRequest, reply: FastifyReply): 
   if (!allowed) {
     reply.code(429).send({
       error: "QUOTA_EXCEEDED",
-      message: "Daily scan limit reached. Try again tomorrow or upgrade to PRO."
+      message: "Daily scan limit reached. Try again tomorrow."
     });
   }
 }

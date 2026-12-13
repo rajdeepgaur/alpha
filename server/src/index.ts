@@ -1,5 +1,6 @@
 import Fastify, { FastifyError } from "fastify";
 import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
 import sensible from "@fastify/sensible";
 import { env } from "./config/env.js";
 import { analyzeRoute } from "./routes/analyze.route.js";
@@ -66,6 +67,9 @@ await server.register(cors, {
   exposedHeaders: ["set-auth-token"]
 });
 
+// Rate limiting is opt-in per route (see chat.route.ts)
+await server.register(rateLimit, { global: false });
+
 // Health check endpoints
 server.get("/health", async () => {
   return {
@@ -114,7 +118,7 @@ const start = async () => {
       host: "0.0.0.0"
     });
     server.log.info(`🚀 Alpha AI Backend Server running on ${address}`);
-    server.log.info(`📊 Environment: ${env.NODE_ENV} | Quota: 2 Free Scans / Day`);
+    server.log.info(`📊 Environment: ${env.NODE_ENV} | Quota: ${env.FREE_DAILY_SCAN_LIMIT} scans per user per day`);
   } catch (err) {
     server.log.error(err);
     process.exit(1);

@@ -1,12 +1,29 @@
-import { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { Readable } from "node:stream";
 import { ChatRequestSchema } from "@alpha/shared";
 import { processBase64Image, ProcessedImage } from "../services/image-processor.js";
 import { aiGateway } from "../services/ai-gateway.js";
 import { authenticate } from "../middleware/auth.js";
 
+const CHAT_MESSAGES_PER_MINUTE = 10;
+
+const chatRateLimit = {
+  max: CHAT_MESSAGES_PER_MINUTE,
+  timeWindow: "1 minute",
+  // The plugin appends its hook to the route's own preHandlers, so this runs
+  // after `authenticate` has set request.user.
+  hook: "preHandler" as const,
+  keyGenerator: (request: FastifyRequest) => request.user!.id,
+  // Fastify sends this object as the 429 response body.
+  errorResponseBuilder: (_request: FastifyRequest, context: { statusCode: number; after: string }) => ({
+    statusCode: context.statusCode,
+    error: "RATE_LIMITED",
+    message: `Too many messages. Try again in ${context.after}.`
+  })
+};
+
 export const chatRoute: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/chat", { preHandler: [authenticate] }, async (request, reply) => {
+  fastify.post("/chat", { preHandler: [authenticate], config: { rateLimit: chatRateLimit } }, async (request, reply) => {
     // 1. Validate chat request body
     const parseResult = ChatRequestSchema.safeParse(request.body);
     if (!parseResult.success) {

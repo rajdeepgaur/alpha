@@ -13,6 +13,7 @@
   "dependencies": {
     "@alpha/shared": "*",
     "@fastify/cors": "^10.0.2",
+    "@fastify/rate-limit": "^11.3.0",
     "@fastify/sensible": "^6.0.3",
     "@google/genai": "^2.19.0",
     "@neondatabase/serverless": "^0.10.4",
