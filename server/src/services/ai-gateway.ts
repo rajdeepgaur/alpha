@@ -15,6 +15,43 @@ import {
 } from "../prompts/follow-up-analyst.js";
 import { ProcessedImage } from "./image-processor.js";
 
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+// Delays are in seconds, the timeout in milliseconds per attempt. 429 is left out
+// on purpose: it means the quota is used up, and a retry would spend more of it.
+const GEMINI_HTTP_OPTIONS = {
+  timeout: 60_000,
+  retryOptions: {
+    attempts: 3, // the first call plus two retries
+    initialDelay: 1,
+    maxDelay: 4,
+    expBase: 2,
+    httpStatusCodes: [408, 500, 502, 503, 504]
+  }
+};
+
+/**
+ * Retries a Gemini call that fails with a network error, on the same schedule as
+ * the SDK's own retries. Those cover error statuses and timeouts, but not Node's
+ * network errors: p-retry gives up on any TypeError it doesn't recognise, and
+ * Node's is "fetch failed".
+ */
+async function withNetworkRetry<T>(call: () => Promise<T>): Promise<T> {
+  const { attempts, initialDelay, maxDelay, expBase } = GEMINI_HTTP_OPTIONS.retryOptions;
+
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call();
+    } catch (err) {
+      const isNetworkError = err instanceof TypeError && err.message === "fetch failed";
+      if (!isNetworkError || attempt >= attempts) throw err;
+
+      const delay = Math.min(initialDelay * expBase ** (attempt - 1), maxDelay);
+      await new Promise((resolve) => setTimeout(resolve, delay * 1000));
+    }
+  }
+}
+
 export interface AnalyzeChartOptions {
   image: ProcessedImage;
   assetHint?: string;
@@ -38,7 +75,7 @@ export class AIGateway {
   constructor() {
     if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== "your_gemini_api_key_here") {
       try {
-        this.client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+        this.client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY, httpOptions: GEMINI_HTTP_OPTIONS });
       } catch (err) {
         console.warn("⚠️ Failed to initialize GoogleGenAI client:", err);
       }
@@ -49,7 +86,7 @@ export class AIGateway {
    * Analyzes a financial chart screenshot and generates a structured Trade Setup
    */
   async analyzeChart(options: AnalyzeChartOptions): Promise<AnalysisResponse> {
-    const { image, assetHint, timeframeHint, model = "gemini-3.5-flash-lite" } = options;
+    const { image, assetHint, timeframeHint, model = GEMINI_MODEL } = options;
 
     // Fallback simulated response if no API key is configured in dev
     if (!this.client) {
@@ -57,33 +94,36 @@ export class AIGateway {
       return this.getMockAnalysis(assetHint, timeframeHint);
     }
 
+    const client = this.client;
     const userPrompt = buildTechnicalAnalysisPrompt(assetHint, timeframeHint);
 
     try {
-      const response = await this.client.models.generateContent({
-        model,
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                inlineData: {
-                  mimeType: image.mimeType,
-                  data: image.base64Data
+      const response = await withNetworkRetry(() =>
+        client.models.generateContent({
+          model,
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: image.mimeType,
+                    data: image.base64Data
+                  }
+                },
+                {
+                  text: userPrompt
                 }
-              },
-              {
-                text: userPrompt
-              }
-            ]
+              ]
+            }
+          ],
+          config: {
+            systemInstruction: TECHNICAL_ANALYST_SYSTEM_PROMPT,
+            responseMimeType: "application/json",
+            temperature: 0.1
           }
-        ],
-        config: {
-          systemInstruction: TECHNICAL_ANALYST_SYSTEM_PROMPT,
-          responseMimeType: "application/json",
-          temperature: 0.1
-        }
-      });
+        })
+      );
 
       const responseText = response.text;
       if (!responseText) {
@@ -119,7 +159,7 @@ export class AIGateway {
    * yielding text chunks as they arrive so the caller can stream them onward.
    */
   async *followUpChatStream(options: FollowUpChatOptions): AsyncGenerator<string> {
-    const { messages, analysisContext, image, model = "gemini-3.5-flash-lite" } = options;
+    const { messages, analysisContext, image, model = GEMINI_MODEL } = options;
 
     if (!this.client) {
       const lastMsg = messages[messages.length - 1]?.content || "";
@@ -135,6 +175,7 @@ export class AIGateway {
       return;
     }
 
+    const client = this.client;
     const chatPrompt = buildFollowUpPrompt(messages, analysisContext);
 
     const parts: any[] = [];
@@ -149,19 +190,22 @@ export class AIGateway {
     parts.push({ text: chatPrompt });
 
     try {
-      const stream = await this.client.models.generateContentStream({
-        model,
-        contents: [
-          {
-            role: "user",
-            parts
+      // Covers only the start of the stream, so a retry never repeats text
+      const stream = await withNetworkRetry(() =>
+        client.models.generateContentStream({
+          model,
+          contents: [
+            {
+              role: "user",
+              parts
+            }
+          ],
+          config: {
+            systemInstruction: FOLLOW_UP_ANALYST_SYSTEM_PROMPT,
+            temperature: 0.3
           }
-        ],
-        config: {
-          systemInstruction: FOLLOW_UP_ANALYST_SYSTEM_PROMPT,
-          temperature: 0.3
-        }
-      });
+        })
+      );
 
       for await (const chunk of stream) {
         if (chunk.text) yield chunk.text;
