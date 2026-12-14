@@ -18,7 +18,8 @@ import { sendToExtension } from "./extension-bridge.js";
   function fail() {
     clearTimeout(slowLoadTimer);
     if (statusEl) statusEl.textContent = "Sign-in didn't complete. Redirecting...";
-    location.replace("/login?error=auth_failed");
+    // Keep `source` so a retry from the login page re-runs the extension handoff.
+    location.replace("/login?error=auth_failed" + (source ? "&source=" + source : ""));
   }
 
   try {
@@ -53,7 +54,8 @@ import { sendToExtension } from "./extension-bridge.js";
 
       // Wait for the handoff to land before navigating away, so an in-flight
       // message isn't cut short by this tab's own redirect.
-      await sendToExtension({ type: "ALPHA_AUTH_SUCCESS", token: token, user: profile });
+      const delivered = await sendToExtension({ type: "ALPHA_AUTH_SUCCESS", token: token, user: profile });
+      if (!delivered) return fail();
 
       // Land on the profile page like any other sign-in; profile.js shows the
       // "closing this tab" popup when it sees ?source=extension.

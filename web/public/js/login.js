@@ -23,6 +23,8 @@ const NOT_INVITED_ERROR = "signup_disabled";
   // failure here is ambiguous (signed in or not, we can't tell) — fail
   // open to the sign-in form rather than leaving the loader stuck forever,
   // since this page's whole job is to let the visitor attempt sign-in.
+  // An `error` in the URL means the last attempt failed: show it instead of
+  // forwarding, even if the website itself is signed in.
   let existingSession = null;
   try {
     const result = await authClient.getSession();
@@ -32,7 +34,7 @@ const NOT_INVITED_ERROR = "signup_disabled";
   }
   clearTimeout(slowLoadTimer);
 
-  if (existingSession) {
+  if (existingSession && !params.get("error")) {
     location.replace("/auth-complete" + location.search);
     return;
   }

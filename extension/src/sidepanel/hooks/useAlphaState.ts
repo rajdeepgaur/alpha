@@ -311,7 +311,10 @@ export function useAlphaState() {
         ).replace(/\/$/, "");
         const response = await fetch(`${url}/api/auth/sign-out`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          // Keep the website's session cookie out of this: even with a dead
+          // token, the response would delete it and sign the website out.
+          credentials: "omit"
         });
         revoked = response.ok;
       } catch (err) {
