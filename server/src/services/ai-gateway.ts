@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI } from "@google/genai";
 import {
   AnalysisResponse,
   AnalysisResponseSchema,
@@ -17,37 +17,38 @@ import { ProcessedImage } from "./image-processor.js";
 
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
-// Delays are in seconds, the timeout in milliseconds per attempt. 429 is left out
-// on purpose: it means the quota is used up, and a retry would spend more of it.
-const GEMINI_HTTP_OPTIONS = {
-  timeout: 60_000,
-  retryOptions: {
-    attempts: 3, // the first call plus two retries
-    initialDelay: 1,
-    maxDelay: 4,
-    expBase: 2,
-    httpStatusCodes: [408, 500, 502, 503, 504]
-  }
+// One Gemini attempt, and how a failed one is retried. 429 is left out on purpose:
+// it means the quota is used up, and a retry would spend more of it.
+const GEMINI_RETRY = {
+  timeout: 60_000, // per attempt; this and the delays are in milliseconds
+  attempts: 3, // the first call plus two retries
+  initialDelay: 1_000,
+  maxDelay: 4_000,
+  statusCodes: [408, 500, 502, 503, 504]
 };
 
-/**
- * Retries a Gemini call that fails with a network error, on the same schedule as
- * the SDK's own retries. Those cover error statuses and timeouts, but not Node's
- * network errors: p-retry gives up on any TypeError it doesn't recognise, and
- * Node's is "fetch failed".
- */
-async function withNetworkRetry<T>(call: () => Promise<T>): Promise<T> {
-  const { attempts, initialDelay, maxDelay, expBase } = GEMINI_HTTP_OPTIONS.retryOptions;
+function isRetryable(err: unknown): boolean {
+  if (err instanceof ApiError) return GEMINI_RETRY.statusCodes.includes(err.status);
+  if (!(err instanceof Error)) return false;
+  // The SDK aborts an attempt that runs past the timeout. Nothing else aborts one.
+  if (err.name === "AbortError") return true;
+  // Node's fetch when it can't connect, or loses the connection before a reply
+  return err instanceof TypeError && err.message === "fetch failed";
+}
 
+/**
+ * Owns every Gemini retry. The SDK's own retries stay off: nested inside this
+ * loop they would multiply the attempts, and alone they skip network errors.
+ */
+async function withGeminiRetry<T>(call: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await call();
     } catch (err) {
-      const isNetworkError = err instanceof TypeError && err.message === "fetch failed";
-      if (!isNetworkError || attempt >= attempts) throw err;
+      if (attempt >= GEMINI_RETRY.attempts || !isRetryable(err)) throw err;
 
-      const delay = Math.min(initialDelay * expBase ** (attempt - 1), maxDelay);
-      await new Promise((resolve) => setTimeout(resolve, delay * 1000));
+      const delay = Math.min(GEMINI_RETRY.initialDelay * 2 ** (attempt - 1), GEMINI_RETRY.maxDelay);
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
 }
@@ -75,7 +76,10 @@ export class AIGateway {
   constructor() {
     if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== "your_gemini_api_key_here") {
       try {
-        this.client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY, httpOptions: GEMINI_HTTP_OPTIONS });
+        this.client = new GoogleGenAI({
+          apiKey: env.GEMINI_API_KEY,
+          httpOptions: { timeout: GEMINI_RETRY.timeout }
+        });
       } catch (err) {
         console.warn("⚠️ Failed to initialize GoogleGenAI client:", err);
       }
@@ -98,7 +102,7 @@ export class AIGateway {
     const userPrompt = buildTechnicalAnalysisPrompt(assetHint, timeframeHint);
 
     try {
-      const response = await withNetworkRetry(() =>
+      const response = await withGeminiRetry(() =>
         client.models.generateContent({
           model,
           contents: [
@@ -191,7 +195,7 @@ export class AIGateway {
 
     try {
       // Covers only the start of the stream, so a retry never repeats text
-      const stream = await withNetworkRetry(() =>
+      const stream = await withGeminiRetry(() =>
         client.models.generateContentStream({
           model,
           contents: [
