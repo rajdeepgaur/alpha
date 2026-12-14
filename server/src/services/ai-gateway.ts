@@ -32,8 +32,9 @@ function isRetryable(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
   // The SDK aborts an attempt that runs past the timeout. Nothing else aborts one.
   if (err.name === "AbortError") return true;
-  // Node's fetch when it can't connect, or loses the connection before a reply
-  return err instanceof TypeError && err.message === "fetch failed";
+  // Node's fetch when it can't connect or gets no reply ("fetch failed"), or loses
+  // the connection partway through one ("terminated")
+  return err instanceof TypeError && (err.message === "fetch failed" || err.message === "terminated");
 }
 
 /**
