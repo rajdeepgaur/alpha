@@ -21,10 +21,12 @@ export async function getEntitlement(userId: string): Promise<Entitlement> {
   return row ?? { plan: "FREE", dailyScanLimit: env.FREE_DAILY_SCAN_LIMIT };
 }
 
-export async function checkAndIncrementQuota(userId: string, dailyScanLimit: number | null): Promise<boolean> {
+export async function checkAndIncrementQuota(
+  userId: string,
+  dailyScanLimit: number | null,
+  today: string // "YYYY-MM-DD" in UTC
+): Promise<boolean> {
   if (dailyScanLimit === null) return true; // unlimited plan (e.g. PRO)
-
-  const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD" in UTC
 
   const result = await db.execute(sql`
     INSERT INTO daily_usage (user_id, date, scan_count)
@@ -39,35 +41,36 @@ export async function checkAndIncrementQuota(userId: string, dailyScanLimit: num
 }
 
 /**
- * Gives back one of today's scans, for a scan that failed after it was counted.
- * Never takes the count below 0.
+ * Gives back one scan on the UTC date it was counted (from consumeDailyScan),
+ * for a scan that failed after it was counted. Never takes the count below 0.
  */
-export async function refundQuota(userId: string): Promise<void> {
-  const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD" in UTC
-
+export async function refundQuota(userId: string, date: string): Promise<void> {
   await db.execute(sql`
     UPDATE daily_usage
     SET scan_count = scan_count - 1, updated_at = NOW()
-    WHERE user_id = ${userId} AND date = ${today} AND scan_count > 0;
+    WHERE user_id = ${userId} AND date = ${date} AND scan_count > 0;
   `);
 }
 
 /**
  * Counts one scan against the user's daily limit. Call it only once the request
- * body is known to be valid. Returns false, with the 429 already sent, if the
- * limit is used up.
+ * body is known to be valid. Returns the UTC date ("YYYY-MM-DD") the scan was
+ * counted on, for refundQuota, or null, with the 429 already sent, if the limit
+ * is used up.
  */
-export async function consumeDailyScan(request: FastifyRequest, reply: FastifyReply): Promise<boolean> {
+export async function consumeDailyScan(request: FastifyRequest, reply: FastifyReply): Promise<string | null> {
   const user = request.user!;
+  const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD" in UTC
   const entitlement = await getEntitlement(user.id);
-  const allowed = await checkAndIncrementQuota(user.id, entitlement.dailyScanLimit);
+  const allowed = await checkAndIncrementQuota(user.id, entitlement.dailyScanLimit, today);
 
   if (!allowed) {
     reply.code(429).send({
       error: "QUOTA_EXCEEDED",
       message: "Daily scan limit reached. Try again tomorrow."
     });
+    return null;
   }
 
-  return allowed;
+  return today;
 }

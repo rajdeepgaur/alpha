@@ -4,7 +4,7 @@ import {
   AnalysisResponseSchema,
   ChatMessage
 } from "@alpha/shared";
-import { env } from "../config/env.js";
+import { GEMINI_API_KEY_PLACEHOLDER, env } from "../config/env.js";
 import {
   TECHNICAL_ANALYST_SYSTEM_PROMPT,
   buildTechnicalAnalysisPrompt
@@ -15,8 +15,11 @@ import {
 } from "../prompts/follow-up-analyst.js";
 import { ProcessedImage } from "./image-processor.js";
 
-// The one place the Gemini model is named. Exported so saved scans can record it.
+// The one place the Gemini model is named. Saved scans record it.
 export const GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+// What a saved scan records as its model when the dev mock answered (no API key).
+export const MOCK_MODEL = "mock";
 
 // One Gemini attempt, and how a failed one is retried. 429 is left out on purpose:
 // it means the quota is used up, and a retry would spend more of it.
@@ -62,6 +65,12 @@ export interface AnalyzeChartOptions {
   model?: string;
 }
 
+/** A validated analysis and the model that produced it (GEMINI_MODEL, or MOCK_MODEL in dev). */
+export interface AnalyzeChartResult {
+  analysis: AnalysisResponse;
+  model: string;
+}
+
 export interface FollowUpChatOptions {
   messages: ChatMessage[];
   analysisContext?: AnalysisResponse;
@@ -76,7 +85,7 @@ export class AIGateway {
   private client: GoogleGenAI | null = null;
 
   constructor() {
-    if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== "your_gemini_api_key_here") {
+    if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== GEMINI_API_KEY_PLACEHOLDER) {
       try {
         this.client = new GoogleGenAI({
           apiKey: env.GEMINI_API_KEY,
@@ -91,13 +100,13 @@ export class AIGateway {
   /**
    * Analyzes a financial chart screenshot and generates a structured Trade Setup
    */
-  async analyzeChart(options: AnalyzeChartOptions): Promise<AnalysisResponse> {
+  async analyzeChart(options: AnalyzeChartOptions): Promise<AnalyzeChartResult> {
     const { image, assetHint, timeframeHint, model = GEMINI_MODEL } = options;
 
     // Fallback simulated response if no API key is configured in dev
     if (!this.client) {
       console.info("ℹ️ No GEMINI_API_KEY configured — returning mock technical analysis response for dev");
-      return this.getMockAnalysis(assetHint, timeframeHint);
+      return { analysis: this.getMockAnalysis(assetHint, timeframeHint), model: MOCK_MODEL };
     }
 
     const client = this.client;
@@ -153,7 +162,7 @@ export class AIGateway {
 
       // Strict validation through shared Zod schema
       const validatedResponse = AnalysisResponseSchema.parse(parsedRaw);
-      return validatedResponse;
+      return { analysis: validatedResponse, model };
     } catch (err: any) {
       console.error("❌ Gemini Vision Analysis failed:", err);
       throw new Error(`AI Analysis failed: ${err.message || "Unknown error"}`);

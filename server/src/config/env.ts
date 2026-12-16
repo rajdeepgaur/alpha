@@ -4,6 +4,9 @@ import { z } from "zod";
 // Load environment variables from .env file
 config();
 
+// The value .env.example ships with; treated as no key at all.
+export const GEMINI_API_KEY_PLACEHOLDER = "your_gemini_api_key_here";
+
 const EnvSchema = z.object({
   PORT: z
     .string()
@@ -30,6 +33,17 @@ const EnvSchema = z.object({
     ),
   // Scans per user per UTC day, unless a subscriptions row sets its own limit.
   FREE_DAILY_SCAN_LIMIT: z.coerce.number().int().positive().default(10)
+}).superRefine((cfg, ctx) => {
+  // Production must never serve the dev mock analysis, so it needs a real key.
+  // The message names the variable only, never its value.
+  const key = cfg.GEMINI_API_KEY.trim();
+  if (cfg.NODE_ENV === "production" && (key === "" || key === GEMINI_API_KEY_PLACEHOLDER)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["GEMINI_API_KEY"],
+      message: "GEMINI_API_KEY must be set in production"
+    });
+  }
 });
 
 const parsed = EnvSchema.safeParse(process.env);

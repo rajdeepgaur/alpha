@@ -1,7 +1,7 @@
 import { FastifyPluginAsync } from "fastify";
 import { AnalyzeRequestSchema } from "@alpha/shared";
 import { processBase64Image } from "../services/image-processor.js";
-import { GEMINI_MODEL, aiGateway } from "../services/ai-gateway.js";
+import { aiGateway } from "../services/ai-gateway.js";
 import { createScan } from "../services/scan-store.js";
 import { authenticate } from "../middleware/auth.js";
 import { consumeDailyScan, refundQuota } from "../middleware/quota.js";
@@ -21,27 +21,29 @@ export const analyzeRoute: FastifyPluginAsync = async (fastify) => {
     const { image, mimeType, timeframeHint, assetHint } = parseResult.data;
 
     // 2. Count the scan only now, so a bad request never uses one up
-    if (!(await consumeDailyScan(request, reply))) return reply;
+    const countedDate = await consumeDailyScan(request, reply);
+    if (countedDate === null) return reply;
 
     const userId = request.user!.id;
 
     let analysis;
+    let model;
     try {
       // 3. Process & sanitize base64 image
       const processedImage = processBase64Image(image, mimeType);
 
       // 4. Run Multimodal AI Vision Analysis (validated with the shared schema inside)
-      analysis = await aiGateway.analyzeChart({
+      ({ analysis, model } = await aiGateway.analyzeChart({
         image: processedImage,
         assetHint,
         timeframeHint
-      });
+      }));
     } catch (err) {
       request.log.error({ err }, "Chart analysis execution failed");
 
       // A failed analysis doesn't use up a scan
       try {
-        await refundQuota(userId);
+        await refundQuota(userId, countedDate);
       } catch (refundErr) {
         request.log.error({ err: refundErr }, "Failed to refund scan quota");
       }
@@ -59,7 +61,7 @@ export const analyzeRoute: FastifyPluginAsync = async (fastify) => {
     if (!worthSaving) return reply.code(200).send(analysis);
 
     try {
-      const scanId = await createScan(userId, analysis, GEMINI_MODEL);
+      const scanId = await createScan(userId, analysis, model);
       return reply.code(200).send({ ...analysis, scanId });
     } catch (err) {
       // The user still gets the analysis; only the saved copy is missing
