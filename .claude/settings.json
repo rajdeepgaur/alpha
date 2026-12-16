@@ -13,7 +13,9 @@
       "Read(extension/.secrets/**)",
       "Edit(extension/.secrets/**)",
       "Bash(npx drizzle-kit push)",
-      "Bash(npx drizzle-kit push *)"
+      "Bash(npx drizzle-kit push *)",
+      "Bash(drizzle-kit push)",
+      "Bash(drizzle-kit push *)"
     ],
     "ask": [
       "Bash(git push)",
