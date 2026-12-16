@@ -111,6 +111,28 @@ export const AnalysisResponseSchema = z.object({
   timestamp: robustString.optional().describe("ISO timestamp of analysis generation")
 });
 
+/**
+ * What POST /analyze returns: the analysis, plus the saved scan's id when the
+ * scan was stored (a chart was found and the timeframe is long enough).
+ */
+export const AnalyzeResponseSchema = AnalysisResponseSchema.extend({
+  scanId: z.string().uuid().optional()
+});
+
+/**
+ * One saved scan in the user's history. messageCount counts the scan's saved
+ * chat messages, user and assistant together; it is for display only.
+ */
+export const ScanSummarySchema = z.object({
+  id: z.string().uuid(),
+  asset: z.string().nullable(),
+  timeframe: z.string().nullable(),
+  verdict: VerdictSchema,
+  summary: z.string().nullable(),
+  createdAt: z.string(), // ISO timestamp
+  messageCount: z.number().int().nonnegative()
+});
+
 export const AnalyzeRequestSchema = z.object({
   image: z.string().min(1, "Base64 image data is required"),
   mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]).default("image/png"),

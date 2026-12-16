@@ -15,7 +15,8 @@ import {
 } from "../prompts/follow-up-analyst.js";
 import { ProcessedImage } from "./image-processor.js";
 
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
+// The one place the Gemini model is named. Exported so saved scans can record it.
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 // One Gemini attempt, and how a failed one is retried. 429 is left out on purpose:
 // it means the quota is used up, and a retry would spend more of it.

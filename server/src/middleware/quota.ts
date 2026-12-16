@@ -39,6 +39,20 @@ export async function checkAndIncrementQuota(userId: string, dailyScanLimit: num
 }
 
 /**
+ * Gives back one of today's scans, for a scan that failed after it was counted.
+ * Never takes the count below 0.
+ */
+export async function refundQuota(userId: string): Promise<void> {
+  const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD" in UTC
+
+  await db.execute(sql`
+    UPDATE daily_usage
+    SET scan_count = scan_count - 1, updated_at = NOW()
+    WHERE user_id = ${userId} AND date = ${today} AND scan_count > 0;
+  `);
+}
+
+/**
  * Counts one scan against the user's daily limit. Call it only once the request
  * body is known to be valid. Returns false, with the 429 already sent, if the
  * limit is used up.
