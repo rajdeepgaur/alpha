@@ -174,11 +174,18 @@ export const ChatMessageSchema = z.object({
   timestamp: z.string()
 });
 
-export const ChatRequestSchema = z.object({
-  messages: z.array(ChatMessageSchema),
-  analysisContext: AnalysisResponseSchema.optional(),
-  image: z.string().optional()
-});
+/**
+ * POST /chat: one new message about a saved scan. The server loads the scan's
+ * analysis and recent messages itself. Strict, so a client still sending
+ * `messages` or `analysisContext` gets a 400 instead of having them dropped.
+ */
+export const ChatRequestSchema = z
+  .object({
+    scanId: z.string().uuid(),
+    message: z.string().min(1).max(1000),
+    image: z.string().optional()
+  })
+  .strict();
 
 export const UserPlanSchema = z.enum(["FREE", "PRO"]);
 

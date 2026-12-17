@@ -1,4 +1,10 @@
-import { ChatMessage, AnalysisResponse } from "@alpha/shared";
+import type { AnalysisResponse } from "@alpha/shared";
+
+/** One message of a scan's chat, as the prompt needs it. */
+export interface PromptMessage {
+  role: "user" | "assistant";
+  content: string;
+}
 
 /**
  * Interactive Follow-up Analyst System Prompt
@@ -15,44 +21,41 @@ GUIDELINES:
 6. Keep your tone professional, crisp, and disciplined like an institutional swing trader.`;
 
 /**
- * Builds the chat history prompt with optional prior analysis context
+ * Builds the chat prompt from the scan's stored analysis and its recent
+ * messages (oldest first, ending with the trader's new message). Both come
+ * from the database, never from the client.
  */
-export function buildFollowUpPrompt(
-  messages: ChatMessage[],
-  analysisContext?: AnalysisResponse
-): string {
+export function buildFollowUpPrompt(analysisContext: AnalysisResponse, messages: PromptMessage[]): string {
   let prompt = "";
 
-  if (analysisContext) {
-    prompt += `=== PRIOR TECHNICAL ANALYSIS CONTEXT ===\n`;
-    prompt += `Asset: ${analysisContext.asset || "Unknown"}\n`;
-    prompt += `Timeframe: ${analysisContext.timeframe || "Unknown"}\n`;
-    prompt += `Verdict: ${analysisContext.verdict}\n`;
-    if (analysisContext.summary) prompt += `Summary: ${analysisContext.summary}\n`;
-    if (analysisContext.bullishScenario) {
-      prompt += `Bullish Scenario:\n`;
-      if (analysisContext.bullishScenario.confirmationTrigger) {
-        prompt += `  Confirmation: ${analysisContext.bullishScenario.confirmationTrigger}\n`;
-      }
-      prompt += `  Invalidation: ${analysisContext.bullishScenario.invalidationLevel}\n`;
-      prompt += `  Key Levels: ${analysisContext.bullishScenario.keyLevelsToWatch}\n`;
+  prompt += `=== PRIOR TECHNICAL ANALYSIS CONTEXT ===\n`;
+  prompt += `Asset: ${analysisContext.asset || "Unknown"}\n`;
+  prompt += `Timeframe: ${analysisContext.timeframe || "Unknown"}\n`;
+  prompt += `Verdict: ${analysisContext.verdict}\n`;
+  if (analysisContext.summary) prompt += `Summary: ${analysisContext.summary}\n`;
+  if (analysisContext.bullishScenario) {
+    prompt += `Bullish Scenario:\n`;
+    if (analysisContext.bullishScenario.confirmationTrigger) {
+      prompt += `  Confirmation: ${analysisContext.bullishScenario.confirmationTrigger}\n`;
     }
-    if (analysisContext.bearishScenario) {
-      prompt += `Bearish Scenario:\n`;
-      if (analysisContext.bearishScenario.confirmationTrigger) {
-        prompt += `  Confirmation: ${analysisContext.bearishScenario.confirmationTrigger}\n`;
-      }
-      prompt += `  Invalidation: ${analysisContext.bearishScenario.invalidationLevel}\n`;
-      prompt += `  Key Levels: ${analysisContext.bearishScenario.keyLevelsToWatch}\n`;
-    }
-    if (analysisContext.technicalConfluences) {
-      prompt += `Confluences:\n`;
-      prompt += `  Trend: ${analysisContext.technicalConfluences.trend}\n`;
-      prompt += `  Patterns: ${analysisContext.technicalConfluences.patterns}\n`;
-      prompt += `  Indicators: ${analysisContext.technicalConfluences.indicators.join("; ")}\n`;
-    }
-    prompt += `========================================\n\n`;
+    prompt += `  Invalidation: ${analysisContext.bullishScenario.invalidationLevel}\n`;
+    prompt += `  Key Levels: ${analysisContext.bullishScenario.keyLevelsToWatch}\n`;
   }
+  if (analysisContext.bearishScenario) {
+    prompt += `Bearish Scenario:\n`;
+    if (analysisContext.bearishScenario.confirmationTrigger) {
+      prompt += `  Confirmation: ${analysisContext.bearishScenario.confirmationTrigger}\n`;
+    }
+    prompt += `  Invalidation: ${analysisContext.bearishScenario.invalidationLevel}\n`;
+    prompt += `  Key Levels: ${analysisContext.bearishScenario.keyLevelsToWatch}\n`;
+  }
+  if (analysisContext.technicalConfluences) {
+    prompt += `Confluences:\n`;
+    prompt += `  Trend: ${analysisContext.technicalConfluences.trend}\n`;
+    prompt += `  Patterns: ${analysisContext.technicalConfluences.patterns}\n`;
+    prompt += `  Indicators: ${analysisContext.technicalConfluences.indicators.join("; ")}\n`;
+  }
+  prompt += `========================================\n\n`;
 
   prompt += `=== CONVERSATION HISTORY ===\n`;
   for (const msg of messages) {

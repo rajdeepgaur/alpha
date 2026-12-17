@@ -1,8 +1,7 @@
 import { ApiError, GoogleGenAI } from "@google/genai";
 import {
   AnalysisResponse,
-  AnalysisResponseSchema,
-  ChatMessage
+  AnalysisResponseSchema
 } from "@alpha/shared";
 import { GEMINI_API_KEY_PLACEHOLDER, env } from "../config/env.js";
 import {
@@ -11,7 +10,8 @@ import {
 } from "../prompts/technical-analyst.js";
 import {
   FOLLOW_UP_ANALYST_SYSTEM_PROMPT,
-  buildFollowUpPrompt
+  buildFollowUpPrompt,
+  type PromptMessage
 } from "../prompts/follow-up-analyst.js";
 import { ProcessedImage } from "./image-processor.js";
 
@@ -72,8 +72,9 @@ export interface AnalyzeChartResult {
 }
 
 export interface FollowUpChatOptions {
-  messages: ChatMessage[];
-  analysisContext?: AnalysisResponse;
+  // The scan's stored analysis and its recent messages, oldest first, both from the database
+  analysisContext: AnalysisResponse;
+  messages: PromptMessage[];
   image?: ProcessedImage;
   model?: string;
 }
@@ -85,15 +86,14 @@ export class AIGateway {
   private client: GoogleGenAI | null = null;
 
   constructor() {
+    // With no key (or the placeholder) the dev mock answers. With a key, a client
+    // that can't be created throws here and stops the server at startup, rather
+    // than serving mock analyses and replies.
     if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== GEMINI_API_KEY_PLACEHOLDER) {
-      try {
-        this.client = new GoogleGenAI({
-          apiKey: env.GEMINI_API_KEY,
-          httpOptions: { timeout: GEMINI_RETRY.timeout }
-        });
-      } catch (err) {
-        console.warn("⚠️ Failed to initialize GoogleGenAI client:", err);
-      }
+      this.client = new GoogleGenAI({
+        apiKey: env.GEMINI_API_KEY,
+        httpOptions: { timeout: GEMINI_RETRY.timeout }
+      });
     }
   }
 
@@ -179,7 +179,7 @@ export class AIGateway {
     if (!this.client) {
       const lastMsg = messages[messages.length - 1]?.content || "";
       const mockReply = `[Mock AI Analyst]: Regarding "${lastMsg}", price is currently holding above the key support pivot. Watch the invalidation level at ${
-        analysisContext?.bullishScenario?.invalidationLevel || "the specified invalidation level"
+        analysisContext.bullishScenario?.invalidationLevel || "the specified invalidation level"
       } and watch for volume expansion on the 15m candle close.`;
 
       // Simulate token-by-token streaming for local/dev without an API key
@@ -191,7 +191,7 @@ export class AIGateway {
     }
 
     const client = this.client;
-    const chatPrompt = buildFollowUpPrompt(messages, analysisContext);
+    const chatPrompt = buildFollowUpPrompt(analysisContext, messages);
 
     const parts: any[] = [];
     if (image) {

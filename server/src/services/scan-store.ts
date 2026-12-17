@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, sql } from "drizzle-orm";
 import {
+  AnalysisResponseSchema,
   ScanDetailResponseSchema,
   ScanListResponseSchema,
   type AnalysisResponse,
@@ -154,4 +155,59 @@ export async function deleteScan(userId: string, scanId: string): Promise<boolea
     .returning({ id: chartScans.id });
 
   return deleted.length > 0;
+}
+
+/** The stored analysis of the user's scan, for chat; null if missing or not theirs. */
+export async function getScanAnalysis(userId: string, scanId: string): Promise<AnalysisResponse | null> {
+  const [row] = await db
+    .select({ analysis: chartScans.analysis })
+    .from(chartScans)
+    .where(and(eq(chartScans.id, scanId), eq(chartScans.userId, userId)))
+    .limit(1);
+
+  return row ? AnalysisResponseSchema.parse(row.analysis) : null;
+}
+
+export type ChatRole = "user" | "assistant";
+
+/** Saves one chat message on the user's scan. The caller has checked the scan is theirs. */
+export async function addMessage(scanId: string, userId: string, role: ChatRole, content: string): Promise<void> {
+  await db.insert(chatMessages).values({ scanId, userId, role, content });
+}
+
+/**
+ * The user's messages sent since 00:00 UTC today, across all their scans: what
+ * the daily chat limit counts. Replies don't count; a message whose reply
+ * failed does.
+ */
+export async function countUserMessagesToday(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ count: count() })
+    .from(chatMessages)
+    .where(
+      and(
+        eq(chatMessages.userId, userId),
+        eq(chatMessages.role, "user"),
+        gte(chatMessages.createdAt, sql`date_trunc('day', now() at time zone 'UTC') at time zone 'UTC'`)
+      )
+    );
+
+  return row?.count ?? 0;
+}
+
+/** The scan's last `limit` messages, oldest first, for the chat prompt. */
+export async function recentMessages(
+  userId: string,
+  scanId: string,
+  limit: number
+): Promise<{ role: ChatRole; content: string }[]> {
+  const rows = await db
+    .select({ role: chatMessages.role, content: chatMessages.content })
+    .from(chatMessages)
+    .where(and(eq(chatMessages.scanId, scanId), eq(chatMessages.userId, userId)))
+    .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id))
+    .limit(limit);
+
+  // The role column's CHECK allows only these two values
+  return rows.reverse().map((row) => ({ role: row.role as ChatRole, content: row.content }));
 }
