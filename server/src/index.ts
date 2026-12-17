@@ -8,6 +8,7 @@ import { chatRoute } from "./routes/chat.route.js";
 import { authRoute } from "./routes/auth.route.js";
 import { authTokenRoute } from "./routes/auth-token.route.js";
 import { userRoute } from "./routes/user.route.js";
+import { scansRoute } from "./routes/scans.route.js";
 import { ALPHA_EXTENSION_ID, cutQueryParams } from "./lib/auth.js";
 
 const ALPHA_EXTENSION_ORIGIN = `chrome-extension://${ALPHA_EXTENSION_ID}`;
@@ -145,6 +146,7 @@ await server.register(authRoute);
 await server.register(analyzeRoute, { prefix: "/api/v1" });
 await server.register(chatRoute, { prefix: "/api/v1" });
 await server.register(userRoute, { prefix: "/api/v1" });
+await server.register(scansRoute, { prefix: "/api/v1" });
 await server.register(authTokenRoute, { prefix: "/api/v1" });
 
 /**

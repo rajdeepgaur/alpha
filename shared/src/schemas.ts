@@ -133,6 +133,33 @@ export const ScanSummarySchema = z.object({
   messageCount: z.number().int().nonnegative()
 });
 
+/**
+ * GET /scans: one page of the user's scans, newest first. nextCursor is null
+ * when there are no more scans.
+ */
+export const ScanListResponseSchema = z.object({
+  items: z.array(ScanSummarySchema),
+  nextCursor: z.string().nullable()
+});
+
+/**
+ * GET /scans/:id: the scan with its stored analysis, and its chat messages,
+ * oldest first.
+ */
+export const ScanDetailResponseSchema = z.object({
+  scan: ScanSummarySchema.extend({
+    analysis: AnalysisResponseSchema
+  }),
+  messages: z.array(
+    z.object({
+      id: z.string().uuid(),
+      role: z.enum(["user", "assistant"]),
+      content: z.string(),
+      createdAt: z.string() // ISO timestamp
+    })
+  )
+});
+
 export const AnalyzeRequestSchema = z.object({
   image: z.string().min(1, "Base64 image data is required"),
   mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]).default("image/png"),
