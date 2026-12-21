@@ -6,6 +6,8 @@ import {
   AnalyzeRequest,
   AnalyzeResponse,
   ChatRequest,
+  ScanDetailResponse,
+  ScanListResponse,
   UsageStatus,
   UserProfile,
 } from "@alpha/shared";
@@ -34,6 +36,9 @@ export class ApiError extends Error {
 
 const ANALYSIS_FAILED = "Analysis failed. Try again.";
 const CHAT_FAILED = "Couldn't send your message. Try again.";
+const HISTORY_FAILED = "Couldn't load your history. Try again.";
+const OPEN_FAILED = "Couldn't open this scan. Try again.";
+const DELETE_FAILED = "Couldn't delete this scan. Check your connection and try again.";
 
 /** The server's `{ error, message }` body, or empty fields when it isn't JSON. */
 async function readErrorBody(response: Response): Promise<{ error?: string; message?: string }> {
@@ -71,7 +76,10 @@ export class ApiClient {
    */
   private async authedFetch(url: string, init: RequestInit = {}): Promise<Response> {
     const token = await getStorage("authToken");
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    // Only a request with a body says it's JSON: Fastify rejects an empty body
+    // with that header (DELETE /scans/:id has none).
+    const headers: Record<string, string> = {};
+    if (init.body !== undefined) headers["Content-Type"] = "application/json";
     if (token) headers.Authorization = `Bearer ${token}`;
 
     // Chrome would otherwise attach the website's session cookie (the extension has
@@ -205,6 +213,45 @@ export class ApiClient {
       return new ApiError("Too many messages. Wait a minute and try again.", 429, "RATE_LIMITED");
     }
     return new ApiError(CHAT_FAILED, response.status);
+  }
+
+  /**
+   * One page of the user's saved scans, newest first. Pass the previous page's
+   * `nextCursor` for the next page; it is null once there are no more.
+   */
+  public async listScans(cursor?: string): Promise<ScanListResponse> {
+    const params = new URLSearchParams();
+    if (cursor) params.set("cursor", cursor);
+    const query = params.toString();
+
+    const response = await this.authedFetch(`${this.getBackendUrl()}/api/v1/scans${query ? `?${query}` : ""}`);
+    if (!response.ok) throw new ApiError(HISTORY_FAILED, response.status);
+
+    return response.json();
+  }
+
+  /**
+   * A saved scan with its stored analysis and its chat, oldest message first.
+   * Throws an ApiError with status 404 when the scan is gone or isn't the user's.
+   */
+  public async getScan(id: string): Promise<ScanDetailResponse> {
+    const response = await this.authedFetch(`${this.getBackendUrl()}/api/v1/scans/${encodeURIComponent(id)}`);
+    if (!response.ok) throw new ApiError(OPEN_FAILED, response.status);
+
+    return response.json();
+  }
+
+  /**
+   * Deletes a saved scan and its chat. A 404 means it is already gone, which
+   * counts as deleted.
+   */
+  public async deleteScan(id: string): Promise<void> {
+    const response = await this.authedFetch(`${this.getBackendUrl()}/api/v1/scans/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (response.ok || response.status === 404) return;
+
+    throw new ApiError(DELETE_FAILED, response.status);
   }
 
   /**

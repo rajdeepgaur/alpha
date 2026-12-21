@@ -17,6 +17,8 @@ export interface EmptyStateProps {
   onScanClick: () => void;
   /** Error mode only: re-sends the saved image. Omitted when no image is saved. */
   onRetryClick?: () => void;
+  /** A scan is running in the background: the Scan button shows disabled, in the scan-limit style. */
+  scanDisabled?: boolean;
 }
 
 const MINI_BARS = [
@@ -31,6 +33,7 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
   errorMessage,
   onScanClick,
   onRetryClick,
+  scanDisabled = false,
 }) => {
   const [tipOpen, setTipOpen] = useState(false);
 
@@ -134,9 +137,14 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
         <button
           type="button"
           onClick={onScanClick}
-          className="w-full max-w-[280px] flex items-center justify-center gap-2 py-[13px] rounded-[9px] bg-teal font-sans font-semibold text-14 text-ground transition-opacity hover:opacity-90 active:scale-[0.98]"
+          disabled={scanDisabled}
+          className={`w-full max-w-[280px] flex items-center justify-center gap-2 py-[13px] rounded-[9px] font-sans font-semibold text-14 transition-opacity ${
+            scanDisabled
+              ? "bg-raised-2 border border-hairline text-muted cursor-not-allowed"
+              : "bg-teal text-ground hover:opacity-90 active:scale-[0.98]"
+          }`}
         >
-          <Clock className="w-[15px] h-[15px] text-ground" />
+          <Clock className={`w-[15px] h-[15px] ${scanDisabled ? "text-muted" : "text-ground"}`} />
           <span>{mode === "no-chart" ? "Scan Again" : "Scan Current Chart Tab"}</span>
         </button>
       )}

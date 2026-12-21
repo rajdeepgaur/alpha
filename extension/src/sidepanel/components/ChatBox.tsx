@@ -5,7 +5,7 @@
  */
 import { useState, useRef, useEffect } from "preact/hooks";
 import type { FunctionalComponent, RefObject } from "preact";
-import { Sparkles, Send, ChevronDown, CircleAlert, Clock, Scan } from "lucide-preact";
+import { Sparkles, Send, ChevronDown, CircleAlert, Clock, Scan, Info, X } from "lucide-preact";
 import type { ChatMessage, AnalysisResponse } from "@alpha/shared";
 import type { ChatStatus } from "../hooks/useAlphaState";
 
@@ -22,6 +22,8 @@ export interface ChatBoxProps {
   onSendMessage: (text: string) => Promise<boolean>;
   /** The side panel's header; the resizable chat reaches up to just below it. */
   headerRef: RefObject<HTMLElement>;
+  /** The active scan has no screenshot: an info button in the title row explains the chat is text-only. */
+  isTextOnly?: boolean;
 }
 
 /** The note shown in place of the quick prompts and the input. */
@@ -208,14 +210,18 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
   isRateLimited,
   onSendMessage,
   headerRef,
+  isTextOnly = false,
 }) => {
   const [inputText, setInputText] = useState("");
-  // ChatBox remounts fresh each time it appears (App.tsx only renders it in the
-  // "analyzed" view state). A brand-new scan mounts with an empty thread, so it
-  // starts expanded; one that mounts already carrying messages (an earlier
-  // chat being shown again) starts collapsed. Either way, collapse
-  // state is then left entirely to the user via the toggle from here on.
-  const [collapsed, setCollapsed] = useState(() => messages.length > 0);
+  // ChatBox remounts fresh whenever the active scan changes (App keys it by the
+  // scan). It always starts expanded, even with messages, per the Opened from
+  // History board; collapse state is then left entirely to the user via the
+  // toggle from here on.
+  const [collapsed, setCollapsed] = useState(false);
+  // The text-only message, closed by default.
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const infoButtonRef = useRef<HTMLButtonElement>(null);
+  const infoRef = useRef<HTMLDivElement>(null);
   const messagesAreaRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLElement>(null);
   // The chat's height once the user has resized it; null keeps the natural height.
@@ -237,7 +243,8 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
 
   // Keep a resized chat inside its limits when they change: the side panel gets
   // shorter, the first message arrives (the minimum gains two lines of messages),
-  // or the thread is re-expanded. Collapsed, the chat has no resized height to keep.
+  // the "Too many messages" line comes or goes, or the thread is re-expanded.
+  // Collapsed, the chat has no resized height to keep.
   const hasMessages = messages.length > 0;
   const isResized = height !== null;
   useEffect(() => {
@@ -251,7 +258,33 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
     reclamp();
     window.addEventListener("resize", reclamp);
     return () => window.removeEventListener("resize", reclamp);
-  }, [isResized, collapsed, hasMessages]);
+  }, [isResized, collapsed, hasMessages, isRateLimited]);
+
+  // The text-only message closes on its close button, Esc, a click outside, or
+  // a second click on the info button.
+  useEffect(() => {
+    if (!isInfoOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (infoRef.current?.contains(target) || infoButtonRef.current?.contains(target)) return;
+      setIsInfoOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isInfoOpen]);
+
+  const closeInfo = () => {
+    setIsInfoOpen(false);
+    infoButtonRef.current?.focus();
+  };
+
+  const handleInfoKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && isInfoOpen) {
+      // Only the message closes, not the History drawer or anything else.
+      e.stopPropagation();
+      closeInfo();
+    }
+  };
 
   const handleResizePointerDown = (e: PointerEvent) => {
     const footer = footerRef.current;
@@ -337,6 +370,24 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
         <span className="flex items-center gap-1.5 font-mono text-11 tracking-wide uppercase text-teal-2">
           <Sparkles className="w-3 h-3" />
           Technical Follow-Up
+          {/* Shown while collapsed too. */}
+          {isTextOnly && (
+            <button
+              ref={infoButtonRef}
+              type="button"
+              aria-label="About this chat: text only"
+              title="Text-only chat"
+              aria-expanded={isInfoOpen}
+              aria-controls="chat-text-only-message"
+              onClick={() => setIsInfoOpen((open) => !open)}
+              onKeyDown={handleInfoKeyDown}
+              className={`w-6 h-6 rounded-[6px] flex items-center justify-center p-0 shrink-0 ${
+                isInfoOpen ? "bg-teal/[0.16]" : "bg-transparent hover:bg-raised-2"
+              }`}
+            >
+              <Info className={`w-[13px] h-[13px] ${isInfoOpen ? "text-teal-2" : "text-muted"}`} aria-hidden="true" />
+            </button>
+          )}
         </span>
         <div className="flex items-center gap-2">
           {contextLabel && <span className="font-mono text-10 text-muted">{contextLabel}</span>}
@@ -353,8 +404,34 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
         </div>
       </div>
 
+      {/* The text-only message floats over the chat without moving it. */}
+      {isTextOnly && isInfoOpen && (
+        <div
+          ref={infoRef}
+          id="chat-text-only-message"
+          role="note"
+          onKeyDown={handleInfoKeyDown}
+          className="absolute z-20 top-11 inset-x-4 flex items-start gap-2.5 bg-raised-2 border border-ink/[0.18] rounded-row py-2.5 pr-1.5 pl-3 shadow-2xl animate-fade-in"
+        >
+          <span className="flex-1 font-sans text-12 leading-[1.55] text-ink/[0.75]">
+            <span className="font-semibold text-ink">Text-only chat.</span> The chart image from this scan isn't
+            saved, so Alpha answers from the saved analysis.
+          </span>
+          <button
+            type="button"
+            aria-label="Close message"
+            title="Close"
+            onClick={closeInfo}
+            className="w-6 h-6 rounded-[6px] bg-transparent hover:bg-raised flex items-center justify-center p-0 shrink-0"
+          >
+            <X className="w-[13px] h-[13px] text-ink" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {!collapsed && (
         <>
+
           {/* Messages Drawer. Once resized, it takes whatever height the chat
               has left over (shown even before the first message, so the space
               sits where messages will appear). */}
