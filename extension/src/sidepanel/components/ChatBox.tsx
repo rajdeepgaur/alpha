@@ -4,7 +4,7 @@
  * about the current chart scan.
  */
 import { useState, useRef, useEffect } from "preact/hooks";
-import type { FunctionalComponent } from "preact";
+import type { FunctionalComponent, RefObject } from "preact";
 import { Sparkles, Send, ChevronDown, CircleAlert, Clock, Scan } from "lucide-preact";
 import type { ChatMessage, AnalysisResponse } from "@alpha/shared";
 import type { ChatStatus } from "../hooks/useAlphaState";
@@ -20,6 +20,8 @@ export interface ChatBoxProps {
   isRateLimited: boolean;
   /** Resolves to false when the message wasn't taken, so the text goes back in the input. */
   onSendMessage: (text: string) => Promise<boolean>;
+  /** The side panel's header; the resizable chat reaches up to just below it. */
+  headerRef: RefObject<HTMLElement>;
 }
 
 /** The note shown in place of the quick prompts and the input. */
@@ -27,6 +29,37 @@ const CHAT_NOTES: Record<Exclude<ChatStatus, "ready">, { Icon: typeof Clock; tex
   unavailable: { Icon: Scan, text: "Scan again to chat about this chart." },
   "daily-limit": { Icon: Clock, text: "Daily chat limit reached. Try again tomorrow." },
 };
+
+/** How much one Up/Down arrow press on the resize handle changes the chat's height. */
+const RESIZE_KEY_STEP_PX = 24;
+/** Room for two lines of messages: one two-line bubble (2 × 12px × 1.6 line height, plus padding and border). */
+const MIN_MESSAGES_PX = 56;
+/** The chat's border-t: at the maximum it lies on the scan row's bottom border, so the two show as one line. */
+const BORDER_OVERLAP_PX = 1;
+/** The footer's gap-2.5, which the messages area brings with it when it isn't rendered yet. */
+const FOOTER_GAP_PX = 10;
+
+/**
+ * The chat's height limits, measured from the live layout. Min: everything in the
+ * chat except the messages, plus two lines of messages once there are any. Max: the chat reaches up
+ * to the side panel's header (brand row and scan row), its top edge on the header's bottom edge.
+ */
+function measureHeightBounds(
+  footer: HTMLElement,
+  messagesArea: HTMLElement | null,
+  header: HTMLElement | null,
+  hasMessages: boolean
+) {
+  const messagesHeight = messagesArea ? messagesArea.offsetHeight : -FOOTER_GAP_PX;
+  const min = footer.offsetHeight - messagesHeight + (hasMessages ? MIN_MESSAGES_PX : 0);
+
+  const headerBottom = header ? header.getBoundingClientRect().bottom : 0;
+  const max = Math.max(min, window.innerHeight - headerBottom + BORDER_OVERLAP_PX);
+
+  return { min, max };
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /**
  * Extracts only the concise ticker/symbol from an asset string that may contain
@@ -174,6 +207,7 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
   status,
   isRateLimited,
   onSendMessage,
+  headerRef,
 }) => {
   const [inputText, setInputText] = useState("");
   // ChatBox remounts fresh each time it appears (App.tsx only renders it in the
@@ -183,6 +217,13 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
   // state is then left entirely to the user via the toggle from here on.
   const [collapsed, setCollapsed] = useState(() => messages.length > 0);
   const messagesAreaRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
+  // The chat's height once the user has resized it; null keeps the natural height.
+  // Component state only, so it resets each time the side panel is reopened.
+  const [height, setHeight] = useState<number | null>(null);
+  const dragRef = useRef<{ pointerId: number; startY: number; startHeight: number; min: number; max: number } | null>(
+    null
+  );
 
   const symbol = extractTickerSymbol(analysis?.asset);
   const quickPrompts = getTailoredQuickPrompts(analysis);
@@ -193,6 +234,58 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
       messagesAreaRef.current.scrollTop = messagesAreaRef.current.scrollHeight;
     }
   }, [messages, isLoading]);
+
+  // Keep a resized chat inside its limits when they change: the side panel gets
+  // shorter, the first message arrives (the minimum gains two lines of messages),
+  // or the thread is re-expanded. Collapsed, the chat has no resized height to keep.
+  const hasMessages = messages.length > 0;
+  const isResized = height !== null;
+  useEffect(() => {
+    if (!isResized || collapsed) return;
+    const reclamp = () => {
+      const footer = footerRef.current;
+      if (!footer) return;
+      const { min, max } = measureHeightBounds(footer, messagesAreaRef.current, headerRef.current, hasMessages);
+      setHeight((h) => (h === null ? h : clamp(h, min, max)));
+    };
+    reclamp();
+    window.addEventListener("resize", reclamp);
+    return () => window.removeEventListener("resize", reclamp);
+  }, [isResized, collapsed, hasMessages]);
+
+  const handleResizePointerDown = (e: PointerEvent) => {
+    const footer = footerRef.current;
+    if (!footer || e.button !== 0) return;
+    e.preventDefault();
+    // Capture keeps the drag going when the pointer leaves the handle.
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const { min, max } = measureHeightBounds(footer, messagesAreaRef.current, headerRef.current, hasMessages);
+    dragRef.current = { pointerId: e.pointerId, startY: e.clientY, startHeight: footer.offsetHeight, min, max };
+  };
+
+  const handleResizePointerMove = (e: PointerEvent) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    // Dragging up makes the chat taller.
+    setHeight(clamp(drag.startHeight + (drag.startY - e.clientY), drag.min, drag.max));
+  };
+
+  const endResizeDrag = (e: PointerEvent) => {
+    if (dragRef.current?.pointerId === e.pointerId) dragRef.current = null;
+  };
+
+  const handleResizeKeyDown = (e: KeyboardEvent) => {
+    const step = e.key === "ArrowUp" ? RESIZE_KEY_STEP_PX : e.key === "ArrowDown" ? -RESIZE_KEY_STEP_PX : 0;
+    const footer = footerRef.current;
+    if (!step || !footer) return;
+    e.preventDefault();
+    const { min, max } = measureHeightBounds(footer, messagesAreaRef.current, headerRef.current, hasMessages);
+    setHeight(clamp(footer.offsetHeight + step, min, max));
+  };
+
+  // A resized height applies only while the thread is open; collapsed, the chat
+  // shrinks to its header and input, and re-expanding brings the height back.
+  const isSized = height !== null && !collapsed;
 
   const note = status === "ready" ? null : CHAT_NOTES[status];
 
@@ -216,7 +309,29 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
     : null;
 
   return (
-    <footer className="border-t border-hairline px-4 pt-3.5 pb-4 flex flex-col gap-2.5 animate-fade-in shrink-0 z-10">
+    <footer
+      ref={footerRef}
+      style={isSized ? { height: `${height}px` } : undefined}
+      className="relative border-t border-hairline px-4 pt-3.5 pb-4 flex flex-col gap-2.5 animate-fade-in shrink-0 z-10"
+    >
+      {/* Resize handle on the top edge: drag, or Up/Down arrows when focused. */}
+      {!collapsed && (
+        <button
+          type="button"
+          aria-label="Resize chat. Drag, or use the up and down arrow keys"
+          title="Drag to resize"
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={endResizeDrag}
+          onPointerCancel={endResizeDrag}
+          onLostPointerCapture={endResizeDrag}
+          onKeyDown={handleResizeKeyDown}
+          className="group absolute -top-[7px] inset-x-0 h-3.5 p-0 bg-transparent cursor-ns-resize touch-none flex items-center justify-center outline-none"
+        >
+          <span className="w-9 h-1 rounded-sm bg-ink/30 group-hover:bg-ink/50 group-focus-visible:bg-teal-2 transition-colors" />
+        </button>
+      )}
+
       {/* Section Header */}
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 font-mono text-11 tracking-wide uppercase text-teal-2">
@@ -240,11 +355,13 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
 
       {!collapsed && (
         <>
-          {/* Messages Drawer */}
-          {messages.length > 0 && (
+          {/* Messages Drawer. Once resized, it takes whatever height the chat
+              has left over (shown even before the first message, so the space
+              sits where messages will appear). */}
+          {(messages.length > 0 || isSized) && (
             <div
               ref={messagesAreaRef}
-              className="max-h-48 overflow-y-auto space-y-2.5 pr-1 transition-all duration-200"
+              className={`${isSized ? "flex-1 min-h-0" : "max-h-48"} overflow-y-auto space-y-2.5 pr-1`}
             >
               {messages.map((msg) => {
                 const isUser = msg.role === "user";
