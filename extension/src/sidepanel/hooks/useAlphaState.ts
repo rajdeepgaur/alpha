@@ -5,17 +5,30 @@
 import { useState, useEffect, useCallback, useRef } from "preact/hooks";
 import type {
   AnalysisResponse,
+  AnalyzeResponse,
   ChatMessage,
   UserProfile,
   UsageStatus,
 } from "@alpha/shared";
 import { getAllStorage, getStorage, setStorage } from "../../utils/storage";
 import { captureActiveTab } from "../../utils/capture";
-import { apiClient } from "../../services/api-client";
+import { apiClient, ApiError } from "../../services/api-client";
 import { requireEnv, DEV_DEFAULTS } from "../../utils/env";
 
 export type ViewState = "idle" | "scanning" | "analyzed" | "no-chart" | "error" | "returning";
 export type AuthStatus = "checking" | "authenticated" | "unauthenticated";
+
+/**
+ * Whether the chat input can be used:
+ * - "unavailable": no saved scan to chat about (an old cached scan, a failed save, or a deleted scan)
+ * - "daily-limit": the server's daily chat limit was hit today (UTC)
+ */
+export type ChatStatus = "ready" | "unavailable" | "daily-limit";
+
+/** The UTC day the daily chat limit counts in, e.g. "2026-12-18". */
+function utcDay(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export interface ToastItem {
   id: string;
@@ -29,11 +42,16 @@ const ALPHA_WEB_ORIGIN = requireEnv(import.meta.env.VITE_WEB_ORIGIN, "VITE_WEB_O
 export function useAlphaState() {
   const [viewState, setViewState] = useState<ViewState>("idle");
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
+  const [scanId, setScanId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
+  // The UTC day a 429 CHAT_DAILY_LIMIT_REACHED came back; the limit resets at 00:00 UTC.
+  const [chatLimitDay, setChatLimitDay] = useState<string | null>(null);
+  // Set by a 429 RATE_LIMITED; cleared by the next successful send.
+  const [isChatRateLimited, setIsChatRateLimited] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [usage, setUsage] = useState<UsageStatus | null>(null);
@@ -50,6 +68,15 @@ export function useAlphaState() {
   const capturedImageRef = useRef<string | null>(capturedImage);
   capturedImageRef.current = capturedImage;
 
+  const scanIdRef = useRef<string | null>(scanId);
+  scanIdRef.current = scanId;
+
+  const chatStatus: ChatStatus = !scanId
+    ? "unavailable"
+    : chatLimitDay === utcDay()
+      ? "daily-limit"
+      : "ready";
+
   // Toast notification helper
   const showToast = useCallback((message: string) => {
     const id = "toast_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
@@ -63,14 +90,19 @@ export function useAlphaState() {
   // Decides the post-auth view: offer a choice instead of silently
   // restoring a previous analysis (which may not even belong to whoever is
   // signed in now — see the sign-out cleanup below).
-  const applyAuthenticatedView = useCallback((storedAnalysis: AnalysisResponse | null | undefined) => {
-    if (storedAnalysis && storedAnalysis.chartDetected) {
-      setAnalysis(storedAnalysis);
-      setViewState("returning");
-    } else {
-      setViewState("idle");
-    }
-  }, []);
+  const applyAuthenticatedView = useCallback(
+    (storedAnalysis: AnalysisResponse | null | undefined, storedScanId: string | null | undefined) => {
+      if (storedAnalysis && storedAnalysis.chartDetected) {
+        setAnalysis(storedAnalysis);
+        // Without a scanId (cached before memory, or the save failed) chat stays disabled.
+        setScanId(storedScanId ?? null);
+        setViewState("returning");
+      } else {
+        setViewState("idle");
+      }
+    },
+    []
+  );
 
   // Resets in-memory state only — used when storage has already been
   // cleared by something else (the sign-out sync handler in
@@ -79,8 +111,11 @@ export function useAlphaState() {
   const resetAuthedState = useCallback(() => {
     setUser(null);
     setAnalysis(null);
+    setScanId(null);
     setCapturedImage(null);
     setChatMessages([]);
+    setChatLimitDay(null);
+    setIsChatRateLimited(false);
     setAuthStatus("unauthenticated");
     setViewState("idle");
   }, []);
@@ -96,6 +131,7 @@ export function useAlphaState() {
       setStorage("authToken", null),
       setStorage("userProfile", null),
       setStorage("lastAnalysis", null),
+      setStorage("lastScanId", null),
       setStorage("lastCapturedImage", null),
       setStorage("chatHistory", [])
     ]);
@@ -141,7 +177,7 @@ export function useAlphaState() {
 
         if (storage.lastCapturedImage) setCapturedImage(storage.lastCapturedImage);
         if (storage.chatHistory) setChatMessages(storage.chatHistory);
-        applyAuthenticatedView(storage.lastAnalysis);
+        applyAuthenticatedView(storage.lastAnalysis, storage.lastScanId);
 
         apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
       } catch (err) {
@@ -166,7 +202,9 @@ export function useAlphaState() {
         const profile = changes.userProfile?.newValue as UserProfile | undefined;
         setUser(profile ?? null);
         setAuthStatus("authenticated");
-        getStorage("lastAnalysis").then(applyAuthenticatedView);
+        Promise.all([getStorage("lastAnalysis"), getStorage("lastScanId")]).then(([storedAnalysis, storedScanId]) =>
+          applyAuthenticatedView(storedAnalysis, storedScanId)
+        );
         apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
       } else {
         // Storage is already cleared by whatever caused this — the website's
@@ -180,16 +218,52 @@ export function useAlphaState() {
     return () => chrome.storage.onChanged.removeListener(handleStorageChange);
   }, [applyAuthenticatedView, resetAuthedState]);
 
+  // Shows an analyze result and caches it with its scanId. Shared by
+  // triggerScan and retryScan.
+  const showScanResult = useCallback(async (result: AnalyzeResponse) => {
+    // The scanId is kept beside the analysis, not inside it.
+    const { scanId: savedScanId, ...analysisOnly } = result;
+    const newScanId = savedScanId ?? null;
+
+    if (!analysisOnly.chartDetected || analysisOnly.verdict === "NO_CHART") {
+      setViewState("no-chart");
+      setAnalysis(analysisOnly);
+      setScanId(null);
+      await Promise.all([setStorage("lastAnalysis", analysisOnly), setStorage("lastScanId", null)]);
+    } else {
+      const finalizedAnalysis: AnalysisResponse = {
+        ...analysisOnly,
+        timestamp: new Date().toISOString(),
+      };
+      setViewState("analyzed");
+      setAnalysis(finalizedAnalysis);
+      setScanId(newScanId);
+      await Promise.all([setStorage("lastAnalysis", finalizedAnalysis), setStorage("lastScanId", newScanId)]);
+    }
+
+    // A failure here must not replace the scan result
+    apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
+  }, []);
+
+  const showScanError = useCallback((err: any) => {
+    console.error("Scan error:", err);
+    setViewState("error");
+    setErrorMessage(err?.message || "An unexpected error occurred during scan.");
+  }, []);
+
   // Action: Trigger full high-DPI chart scan
   const triggerScan = useCallback(async () => {
     if (viewState === "scanning") return;
 
-    // Immediately clear previous analysis and chat
+    // Immediately clear previous analysis and chat. The captured image goes
+    // too, so "Try again" after a failed capture can't re-send the previous chart.
     setViewState("scanning");
     setErrorMessage(null);
     setAnalysis(null);
+    setScanId(null);
     setChatMessages([]);
-    await setStorage("chatHistory", []);
+    setCapturedImage(null);
+    await Promise.all([setStorage("chatHistory", []), setStorage("lastCapturedImage", null)]);
 
     try {
       // 1. Capture viewport
@@ -202,38 +276,44 @@ export function useAlphaState() {
       await setStorage("lastCapturedImage", captureResult.dataUrl);
 
       // 2. Request AI technical analysis
-      const result = await apiClient.analyzeChart(captureResult.dataUrl);
-
-      if (!result.chartDetected || result.verdict === "NO_CHART") {
-        setViewState("no-chart");
-        setAnalysis(result);
-        await setStorage("lastAnalysis", result);
-      } else {
-        const finalizedAnalysis: AnalysisResponse = {
-          ...result,
-          timestamp: new Date().toISOString(),
-        };
-        setViewState("analyzed");
-        setAnalysis(finalizedAnalysis);
-        await setStorage("lastAnalysis", finalizedAnalysis);
-      }
-
-      // 3. Refresh usage quota (a failure here must not replace the scan result)
-      apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
+      await showScanResult(await apiClient.analyzeChart(captureResult.dataUrl));
     } catch (err: any) {
-      console.error("Scan error:", err);
-      setViewState("error");
-      setErrorMessage(err?.message || "An unexpected error occurred during scan.");
+      showScanError(err);
     }
-  }, [viewState]);
+  }, [viewState, showScanResult, showScanError]);
 
-  // Action: Send follow-up chat message. The assistant's reply streams in
-  // token-by-token — a placeholder message is pushed immediately and its
+  // Action: "Try again" on the scan-failed screen. Re-sends the image saved in
+  // lastCapturedImage without capturing the tab again, so it works even if the
+  // active tab has changed. A failed analysis is refunded by the server, so a
+  // retry uses up a scan only when it succeeds.
+  const retryScan = useCallback(async () => {
+    const image = capturedImageRef.current;
+    if (viewState === "scanning" || !image) return;
+
+    setViewState("scanning");
+    setErrorMessage(null);
+
+    try {
+      await showScanResult(await apiClient.analyzeChart(image));
+    } catch (err: any) {
+      showScanError(err);
+    }
+  }, [viewState, showScanResult, showScanError]);
+
+  // Action: Send follow-up chat message. Only the new message goes to the
+  // server, which owns the scan's chat. The assistant's reply streams in
+  // token-by-token: a placeholder message is pushed immediately and its
   // content is grown in place as chunks arrive from the backend.
+  // Resolves to false when the message was not taken (rate limited, daily
+  // limit, scan gone, or chat unavailable), so the caller can keep the text.
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string): Promise<boolean> => {
+      const currentScanId = scanIdRef.current;
+      if (!currentScanId || chatLimitDay === utcDay()) return false;
+
+      const userId = "msg_" + Date.now();
       const userMsg: ChatMessage = {
-        id: "msg_" + Date.now(),
+        id: userId,
         role: "user",
         content: text,
         timestamp: new Date().toISOString(),
@@ -247,15 +327,14 @@ export function useAlphaState() {
         timestamp: new Date().toISOString(),
       };
 
-      const updatedWithUser = [...chatMessagesRef.current, userMsg];
-      setChatMessages([...updatedWithUser, assistantMsg]);
+      setChatMessages([...chatMessagesRef.current, userMsg, assistantMsg]);
       setIsChatLoading(true);
       setStreamingMessageId(assistantId);
 
       try {
         await apiClient.sendFollowUpMessageStream(
-          updatedWithUser,
-          analysisRef.current || undefined,
+          currentScanId,
+          text,
           capturedImageRef.current || undefined,
           (chunk) => {
             setChatMessages((prev) =>
@@ -264,21 +343,42 @@ export function useAlphaState() {
           }
         );
 
+        setIsChatRateLimited(false);
         await setStorage("chatHistory", chatMessagesRef.current);
+        return true;
       } catch (err: any) {
+        if (err instanceof ApiError && err.code) {
+          // The server saved nothing, so neither bubble belongs in the chat.
+          setChatMessages((prev) => prev.filter((m) => m.id !== userId && m.id !== assistantId));
+
+          if (err.code === "RATE_LIMITED") {
+            setIsChatRateLimited(true);
+          } else if (err.code === "CHAT_DAILY_LIMIT_REACHED") {
+            setIsChatRateLimited(false);
+            setChatLimitDay(utcDay());
+          } else {
+            // SCAN_NOT_FOUND: the scan was deleted, so it can't be chatted about.
+            setIsChatRateLimited(false);
+            setScanId(null);
+            await setStorage("lastScanId", null);
+          }
+          return false;
+        }
+
         setChatMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
-              ? { ...m, content: "Error: " + (err?.message || "Could not generate reply.") }
+              ? { ...m, content: err instanceof ApiError ? err.message : "Couldn't send your message. Try again." }
               : m
           )
         );
+        return true;
       } finally {
         setIsChatLoading(false);
         setStreamingMessageId(null);
       }
     },
-    []
+    [chatLimitDay]
   );
 
   const openSettings = useCallback(() => setIsSettingsOpen(true), []);
@@ -340,6 +440,8 @@ export function useAlphaState() {
     errorMessage,
     capturedImage,
     chatMessages,
+    chatStatus,
+    isChatRateLimited,
     isChatLoading,
     streamingMessageId,
     isSettingsOpen,
@@ -348,6 +450,7 @@ export function useAlphaState() {
     authStatus,
     toasts,
     triggerScan,
+    retryScan,
     viewPreviousAnalysis,
     sendMessage,
     openSettings,

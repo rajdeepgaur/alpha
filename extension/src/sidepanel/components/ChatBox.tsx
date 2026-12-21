@@ -5,16 +5,28 @@
  */
 import { useState, useRef, useEffect } from "preact/hooks";
 import type { FunctionalComponent } from "preact";
-import { Sparkles, Send, ChevronDown } from "lucide-preact";
+import { Sparkles, Send, ChevronDown, CircleAlert, Clock, Scan } from "lucide-preact";
 import type { ChatMessage, AnalysisResponse } from "@alpha/shared";
+import type { ChatStatus } from "../hooks/useAlphaState";
 
 export interface ChatBoxProps {
   messages: ChatMessage[];
   isLoading: boolean;
   streamingMessageId?: string | null;
   analysis?: AnalysisResponse;
-  onSendMessage: (text: string) => void;
+  /** "unavailable" and "daily-limit" replace the quick prompts and the input with a note. */
+  status: ChatStatus;
+  /** Shows the "Too many messages" line above the input. */
+  isRateLimited: boolean;
+  /** Resolves to false when the message wasn't taken, so the text goes back in the input. */
+  onSendMessage: (text: string) => Promise<boolean>;
 }
+
+/** The note shown in place of the quick prompts and the input. */
+const CHAT_NOTES: Record<Exclude<ChatStatus, "ready">, { Icon: typeof Clock; text: string }> = {
+  unavailable: { Icon: Scan, text: "Scan again to chat about this chart." },
+  "daily-limit": { Icon: Clock, text: "Daily chat limit reached. Try again tomorrow." },
+};
 
 /**
  * Extracts only the concise ticker/symbol from an asset string that may contain
@@ -167,6 +179,8 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
   isLoading,
   streamingMessageId,
   analysis,
+  status,
+  isRateLimited,
   onSendMessage,
 }) => {
   const [inputText, setInputText] = useState("");
@@ -188,13 +202,21 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
     }
   }, [messages, isLoading]);
 
+  const note = status === "ready" ? null : CHAT_NOTES[status];
+
+  // The input clears straight away; if the message isn't taken (rate limited),
+  // the text comes back so it can be re-sent, unless something new was typed.
+  const send = async (text: string) => {
+    if (isLoading) return;
+    setInputText("");
+    const accepted = await onSendMessage(text);
+    if (!accepted) setInputText((current) => current || text);
+  };
+
   const handleSubmit = (e: Event) => {
     e.preventDefault();
     const trimmed = inputText.trim();
-    if (trimmed && !isLoading) {
-      setInputText("");
-      onSendMessage(trimmed);
-    }
+    if (trimmed) send(trimmed);
   };
 
   const contextLabel = analysis?.asset
@@ -270,47 +292,70 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
           )}
 
           {/* Quick Action Chips */}
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
-            {quickPrompts.map((promptText, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className="shrink-0 whitespace-nowrap px-3 py-2 rounded-pill font-sans text-12 text-ink bg-raised-2 border border-hairline hover:border-teal/40 transition-colors"
-                onClick={() => onSendMessage(promptText)}
-              >
-                {promptText}
-              </button>
-            ))}
-          </div>
+          {!note && (
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
+              {quickPrompts.map((promptText, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  className="shrink-0 whitespace-nowrap px-3 py-2 rounded-pill font-sans text-12 text-ink bg-raised-2 border border-hairline hover:border-teal/40 transition-colors"
+                  onClick={() => send(promptText)}
+                >
+                  {promptText}
+                </button>
+              ))}
+            </div>
+          )}
         </>
+      )}
+
+      {/* With no scan to chat about, or the daily limit hit, a note takes the
+          input's place. Earlier messages stay readable above it. */}
+      {note && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 bg-raised-2 border border-hairline rounded-row p-3"
+        >
+          <note.Icon className="w-[15px] h-[15px] text-muted shrink-0" aria-hidden="true" />
+          <span className="font-sans text-13 leading-[1.5] text-ink">{note.text}</span>
+        </div>
+      )}
+
+      {!note && isRateLimited && (
+        <div role="alert" className="flex items-center gap-[7px] font-sans text-12 text-amber">
+          <CircleAlert className="w-[13px] h-[13px] shrink-0" aria-hidden="true" />
+          Too many messages. Wait a minute and try again.
+        </div>
       )}
 
       {/* Input Field & Send Button — stays visible even when collapsed, so a
           new question can always be sent without expanding the thread first. */}
-      <form
-        onSubmit={handleSubmit}
-        className="flex items-center gap-2 bg-raised-2 border border-hairline rounded-row pl-3 pr-1.5 py-1.5"
-      >
-        <input
-          type="text"
-          value={inputText}
-          onInput={(e) => setInputText((e.target as HTMLInputElement).value)}
-          placeholder={
-            analysis?.asset
-              ? `Ask Alpha about this ${symbol} setup...`
-              : "Ask Alpha a follow-up question..."
-          }
-          disabled={isLoading}
-          className="flex-1 bg-transparent font-sans text-13 text-ink placeholder-muted outline-none border-none"
-        />
-        <button
-          type="submit"
-          disabled={isLoading || !inputText.trim()}
-          className="w-7 h-7 flex items-center justify-center rounded-chip bg-teal disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shrink-0"
+      {!note && (
+        <form
+          onSubmit={handleSubmit}
+          className="flex items-center gap-2 bg-raised-2 border border-hairline rounded-row pl-3 pr-1.5 py-1.5"
         >
-          <Send className="w-3.5 h-3.5 text-ground" />
-        </button>
-      </form>
+          <input
+            type="text"
+            value={inputText}
+            onInput={(e) => setInputText((e.target as HTMLInputElement).value)}
+            placeholder={
+              analysis?.asset
+                ? `Ask Alpha about this ${symbol} setup...`
+                : "Ask Alpha a follow-up question..."
+            }
+            disabled={isLoading}
+            className="flex-1 bg-transparent font-sans text-13 text-ink placeholder-muted outline-none border-none"
+          />
+          <button
+            type="submit"
+            disabled={isLoading || !inputText.trim()}
+            className="w-7 h-7 flex items-center justify-center rounded-chip bg-teal disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shrink-0"
+          >
+            <Send className="w-3.5 h-3.5 text-ground" />
+          </button>
+        </form>
+      )}
     </footer>
   );
 };

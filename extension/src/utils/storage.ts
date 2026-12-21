@@ -8,6 +8,8 @@ export interface StorageData {
   userProfile?: UserProfile | null;
   usageStatus?: UsageStatus | null;
   lastAnalysis?: AnalysisResponse | null;
+  /** The saved scan behind lastAnalysis; chat needs it. Cleared wherever lastAnalysis is. */
+  lastScanId?: string | null;
   lastCapturedImage?: string | null;
   chatHistory?: ChatMessage[];
 }
@@ -17,6 +19,7 @@ const DEFAULT_STORAGE: StorageData = {
   userProfile: null,
   usageStatus: null,
   lastAnalysis: null,
+  lastScanId: null,
   lastCapturedImage: null,
   chatHistory: [],
 };

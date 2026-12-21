@@ -19,7 +19,10 @@ export const App: FunctionalComponent = () => {
     viewState,
     analysis,
     errorMessage,
+    capturedImage,
     chatMessages,
+    chatStatus,
+    isChatRateLimited,
     isChatLoading,
     streamingMessageId,
     isSettingsOpen,
@@ -28,6 +31,7 @@ export const App: FunctionalComponent = () => {
     authStatus,
     toasts,
     triggerScan,
+    retryScan,
     viewPreviousAnalysis,
     sendMessage,
     openSettings,
@@ -121,8 +125,9 @@ export const App: FunctionalComponent = () => {
         {viewState === "error" && (
           <EmptyState
             mode="error"
-            errorMessage={errorMessage || "Analysis failed."}
+            errorMessage={errorMessage || "Analysis failed. Try again."}
             onScanClick={triggerScan}
+            onRetryClick={capturedImage ? retryScan : undefined}
           />
         )}
 
@@ -162,6 +167,8 @@ export const App: FunctionalComponent = () => {
           isLoading={isChatLoading}
           streamingMessageId={streamingMessageId}
           analysis={analysis}
+          status={chatStatus}
+          isRateLimited={isChatRateLimited}
           onSendMessage={sendMessage}
         />
       )}

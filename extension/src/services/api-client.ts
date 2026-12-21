@@ -3,15 +3,50 @@
  * Connects Side Panel UI to Alpha Backend API (Fastify) via bearer-token auth.
  */
 import {
-  AnalysisResponse,
   AnalyzeRequest,
-  ChatMessage,
+  AnalyzeResponse,
   ChatRequest,
   UsageStatus,
   UserProfile,
 } from "@alpha/shared";
 import { getStorage, setStorage } from "../utils/storage";
 import { requireEnv, DEV_DEFAULTS } from "../utils/env";
+
+/**
+ * Chat errors the side panel handles itself instead of showing the text:
+ * - SCAN_NOT_FOUND: the scan is gone (deleted, or never this user's), so chat is unavailable.
+ * - CHAT_DAILY_LIMIT_REACHED / RATE_LIMITED: the server's 429 codes.
+ * None of these save the user's message on the server.
+ */
+export type ChatErrorCode = "SCAN_NOT_FOUND" | "CHAT_DAILY_LIMIT_REACHED" | "RATE_LIMITED";
+
+/** An error whose `message` is safe to show in the panel as-is. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code?: ChatErrorCode
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+const ANALYSIS_FAILED = "Analysis failed. Try again.";
+const CHAT_FAILED = "Couldn't send your message. Try again.";
+
+/** The server's `{ error, message }` body, or empty fields when it isn't JSON. */
+async function readErrorBody(response: Response): Promise<{ error?: string; message?: string }> {
+  try {
+    const body = await response.json();
+    return {
+      error: typeof body?.error === "string" ? body.error : undefined,
+      message: typeof body?.message === "string" ? body.message : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
 
 export class ApiClient {
   private static instance: ApiClient;
@@ -41,7 +76,13 @@ export class ApiClient {
 
     // Chrome would otherwise attach the website's session cookie (the extension has
     // host permission), and the server would accept that in place of a dead token.
-    const response = await fetch(url, { ...init, headers, credentials: "omit" });
+    let response: Response;
+    try {
+      response = await fetch(url, { ...init, headers, credentials: "omit" });
+    } catch {
+      // Offline, or the server is down: fetch's own "Failed to fetch" means nothing to the user.
+      throw new ApiError("Couldn't reach Alpha. Check your connection and try again.", 0);
+    }
     if (response.status === 401 && token) await this.clearRejectedToken(token);
     return response;
   }
@@ -58,6 +99,7 @@ export class ApiClient {
       setStorage("authToken", null),
       setStorage("userProfile", null),
       setStorage("lastAnalysis", null),
+      setStorage("lastScanId", null),
       setStorage("lastCapturedImage", null),
       setStorage("chatHistory", []),
     ]);
@@ -70,7 +112,7 @@ export class ApiClient {
     imageDataUrl: string,
     timeframeHint?: string,
     assetHint?: string
-  ): Promise<AnalysisResponse> {
+  ): Promise<AnalyzeResponse> {
     const backendUrl = this.getBackendUrl();
 
     // Clean base64 data prefix if present
@@ -89,11 +131,12 @@ export class ApiClient {
     });
 
     if (!response.ok) {
-      const errorText = await response.text().catch(() => "Unknown server error");
-      throw new Error(`Server analysis failed (${response.status}): ${errorText}`);
+      // The server's messages are written for the user ("Analysis failed. Try again.").
+      const { message } = await readErrorBody(response);
+      throw new ApiError(message || ANALYSIS_FAILED, response.status);
     }
 
-    const data: AnalysisResponse = await response.json();
+    const data: AnalyzeResponse = await response.json();
 
     // Refresh daily usage status after successful scan
     this.fetchUsageStatus().catch(() => {});
@@ -102,13 +145,15 @@ export class ApiClient {
   }
 
   /**
-   * Follow-up conversational analysis / Q&A. The backend streams the reply
-   * as plain text chunks; each chunk is handed to `onChunk` as it arrives,
-   * and the full accumulated reply is also returned once the stream ends.
+   * Sends one new message about a saved scan. The server loads the scan's
+   * analysis and recent messages itself, so only the new message goes up.
+   * The reply streams back as plain text chunks; each chunk is handed to
+   * `onChunk` as it arrives, and the full reply is returned once the stream ends.
+   * Throws an ApiError with a `code` for a missing scan and the two limits.
    */
   public async sendFollowUpMessageStream(
-    messages: ChatMessage[],
-    analysisContext: AnalysisResponse | undefined,
+    scanId: string,
+    message: string,
     imageDataUrl: string | undefined,
     onChunk: (chunk: string) => void
   ): Promise<string> {
@@ -119,8 +164,8 @@ export class ApiClient {
       : imageDataUrl;
 
     const payload: ChatRequest = {
-      messages,
-      analysisContext,
+      scanId,
+      message,
       image: base64Data,
     };
 
@@ -130,8 +175,7 @@ export class ApiClient {
     });
 
     if (!response.ok || !response.body) {
-      const errText = await response.text().catch(() => "Unknown server error");
-      throw new Error(`Chat request failed (${response.status}): ${errText}`);
+      throw await this.chatError(response);
     }
 
     const reader = response.body.getReader();
@@ -149,6 +193,21 @@ export class ApiClient {
     }
 
     return fullText;
+  }
+
+  /** Maps a failed chat response to the error the side panel shows. */
+  private async chatError(response: Response): Promise<ApiError> {
+    if (response.status === 404) {
+      return new ApiError("This scan is no longer saved. Scan again to chat about this chart.", 404, "SCAN_NOT_FOUND");
+    }
+    if (response.status === 429) {
+      const { error } = await readErrorBody(response);
+      if (error === "CHAT_DAILY_LIMIT_REACHED") {
+        return new ApiError("Daily chat limit reached. Try again tomorrow.", 429, "CHAT_DAILY_LIMIT_REACHED");
+      }
+      return new ApiError("Too many messages. Wait a minute and try again.", 429, "RATE_LIMITED");
+    }
+    return new ApiError(CHAT_FAILED, response.status);
   }
 
   /**
