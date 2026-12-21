@@ -88,8 +88,9 @@ export class ApiClient {
   }
 
   /**
-   * Clears the rejected token and everything tied to that account. The side
-   * panel watches `authToken` in storage and shows sign-in once it's gone.
+   * Clears the rejected token and its profile. The side panel watches
+   * `authToken` in storage, resets its in-memory scan and shows sign-in once
+   * it's gone.
    */
   private async clearRejectedToken(rejected: string): Promise<void> {
     // A fresh sign-in may have replaced the token while the request was in flight.
@@ -98,10 +99,6 @@ export class ApiClient {
     await Promise.all([
       setStorage("authToken", null),
       setStorage("userProfile", null),
-      setStorage("lastAnalysis", null),
-      setStorage("lastScanId", null),
-      setStorage("lastCapturedImage", null),
-      setStorage("chatHistory", []),
     ]);
   }
 

@@ -11,7 +11,6 @@ import { EmptyState } from "./components/EmptyState";
 import { ChatBox } from "./components/ChatBox";
 import { SettingsModal } from "./components/SettingsModal";
 import { SignInGate } from "./components/SignInGate";
-import { ReturningChooser } from "./components/ReturningChooser";
 import { Toast } from "./components/Toast";
 
 export const App: FunctionalComponent = () => {
@@ -32,7 +31,6 @@ export const App: FunctionalComponent = () => {
     toasts,
     triggerScan,
     retryScan,
-    viewPreviousAnalysis,
     sendMessage,
     openSettings,
     closeSettings,
@@ -83,15 +81,6 @@ export const App: FunctionalComponent = () => {
 
       {/* Main Scrollable Content Area */}
       <main className="flex-1 flex flex-col overflow-y-auto px-4 py-3.5 gap-3.5">
-        {viewState === "returning" && (
-          <ReturningChooser
-            asset={analysis?.asset}
-            timeframe={analysis?.timeframe}
-            onViewPrevious={viewPreviousAnalysis}
-            onScanNew={triggerScan}
-          />
-        )}
-
         {viewState === "idle" && (
           <EmptyState mode="idle" onScanClick={triggerScan} />
         )}
@@ -160,8 +149,9 @@ export const App: FunctionalComponent = () => {
         )}
       </main>
 
-      {/* Follow-up Interactive Chat Area (Docked at bottom) */}
-      {viewState === "analyzed" && analysis && (
+      {/* Follow-up Interactive Chat Area (Docked at bottom). INVALID_TIMEFRAME
+          scans are never saved, so they have no chat; VerdictCard says what to do. */}
+      {viewState === "analyzed" && analysis && analysis.verdict !== "INVALID_TIMEFRAME" && (
         <ChatBox
           messages={chatMessages}
           isLoading={isChatLoading}

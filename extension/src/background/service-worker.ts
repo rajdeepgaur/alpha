@@ -9,8 +9,17 @@ import { requireEnv, DEV_DEFAULTS } from "../utils/env";
 // entry, both driven by VITE_WEB_ORIGIN (see extension/.env.example).
 const ALPHA_WEB_ORIGIN = requireEnv(import.meta.env.VITE_WEB_ORIGIN, "VITE_WEB_ORIGIN", DEV_DEFAULTS.webOrigin);
 
+// Keys earlier versions used to keep the last scan, its chat and its
+// screenshot in the browser. The scan now lives only in the side panel's
+// memory, so an install or update removes them.
+const RETIRED_STORAGE_KEYS = ["lastAnalysis", "lastScanId", "lastCapturedImage", "chatHistory"];
+
 // Enable side panel to open on extension action click
 chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.remove(RETIRED_STORAGE_KEYS).catch((err) => {
+    console.warn("Failed to remove old scan data:", err);
+  });
+
   if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
     chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((err) => {
       console.warn("Failed to set side panel behavior:", err);

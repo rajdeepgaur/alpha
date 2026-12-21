@@ -158,14 +158,6 @@ function getTailoredQuickPrompts(analysis?: AnalysisResponse): string[] {
     ];
   }
 
-  if (analysis.verdict === "INVALID_TIMEFRAME") {
-    return [
-      `Why is ${tf} unsuitable for swing trading?`,
-      "What should I look for once I switch to 4h?",
-      "How do 4h swing setups filter intraday noise?",
-    ];
-  }
-
   return [
     "What is the exact invalidation rule?",
     "Explain the technical confluences",
@@ -185,9 +177,9 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
 }) => {
   const [inputText, setInputText] = useState("");
   // ChatBox remounts fresh each time it appears (App.tsx only renders it in the
-  // "analyzed" view state). If it mounts already carrying messages, that's a
-  // restored previous analysis's chat history, so start collapsed; a brand-new
-  // scan mounts with an empty thread, so start expanded. Either way, collapse
+  // "analyzed" view state). A brand-new scan mounts with an empty thread, so it
+  // starts expanded; one that mounts already carrying messages (an earlier
+  // chat being shown again) starts collapsed. Either way, collapse
   // state is then left entirely to the user via the toggle from here on.
   const [collapsed, setCollapsed] = useState(() => messages.length > 0);
   const messagesAreaRef = useRef<HTMLDivElement>(null);

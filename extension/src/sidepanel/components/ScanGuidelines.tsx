@@ -1,8 +1,7 @@
 /**
  * ScanGuidelines Component
- * Shared list of quick tips for getting accurate scan results — reused by
- * the idle EmptyState (first scan / no cache) and the returning-user chooser
- * (available on demand) so the copy only ever lives in one place.
+ * Shared list of quick tips for getting accurate scan results, shown by the
+ * idle EmptyState. Kept in its own file so the copy lives in one place.
  */
 import type { FunctionalComponent } from "preact";
 

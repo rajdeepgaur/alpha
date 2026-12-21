@@ -1,6 +1,8 @@
 /**
  * Alpha Side Panel State Hook
  * Centralized, idiomatic Preact hook managing all side panel state and service interactions.
+ * The current scan, its chat and its screenshot live only in memory while the
+ * panel is open; chrome.storage.local holds just the sign-in and usage.
  */
 import { useState, useEffect, useCallback, useRef } from "preact/hooks";
 import type {
@@ -15,12 +17,12 @@ import { captureActiveTab } from "../../utils/capture";
 import { apiClient, ApiError } from "../../services/api-client";
 import { requireEnv, DEV_DEFAULTS } from "../../utils/env";
 
-export type ViewState = "idle" | "scanning" | "analyzed" | "no-chart" | "error" | "returning";
+export type ViewState = "idle" | "scanning" | "analyzed" | "no-chart" | "error";
 export type AuthStatus = "checking" | "authenticated" | "unauthenticated";
 
 /**
  * Whether the chat input can be used:
- * - "unavailable": no saved scan to chat about (an old cached scan, a failed save, or a deleted scan)
+ * - "unavailable": no saved scan to chat about (the save failed, or the scan was deleted)
  * - "daily-limit": the server's daily chat limit was hit today (UTC)
  */
 export type ChatStatus = "ready" | "unavailable" | "daily-limit";
@@ -87,54 +89,35 @@ export function useAlphaState() {
     }, 2500);
   }, []);
 
-  // Decides the post-auth view: offer a choice instead of silently
-  // restoring a previous analysis (which may not even belong to whoever is
-  // signed in now — see the sign-out cleanup below).
-  const applyAuthenticatedView = useCallback(
-    (storedAnalysis: AnalysisResponse | null | undefined, storedScanId: string | null | undefined) => {
-      if (storedAnalysis && storedAnalysis.chartDetected) {
-        setAnalysis(storedAnalysis);
-        // Without a scanId (cached before memory, or the save failed) chat stays disabled.
-        setScanId(storedScanId ?? null);
-        setViewState("returning");
-      } else {
-        setViewState("idle");
-      }
-    },
-    []
-  );
+  // Drops the in-memory scan, its chat, its screenshot and the chat-limit
+  // state. They belong to whichever account made the scan, so this runs on
+  // every sign-out and before a newly signed-in account is shown.
+  const resetScanState = useCallback(() => {
+    setAnalysis(null);
+    setScanId(null);
+    setErrorMessage(null);
+    setCapturedImage(null);
+    setChatMessages([]);
+    setChatLimitDay(null);
+    setIsChatRateLimited(false);
+    setViewState("idle");
+  }, []);
 
   // Resets in-memory state only — used when storage has already been
   // cleared by something else (the sign-out sync handler in
   // service-worker.ts, or clearAuthedState below), so this never re-writes
   // storage and can't re-trigger the onChanged listener that called it.
   const resetAuthedState = useCallback(() => {
+    resetScanState();
     setUser(null);
-    setAnalysis(null);
-    setScanId(null);
-    setCapturedImage(null);
-    setChatMessages([]);
-    setChatLimitDay(null);
-    setIsChatRateLimited(false);
     setAuthStatus("unauthenticated");
-    setViewState("idle");
-  }, []);
+  }, [resetScanState]);
 
-  // Clears everything tied to a specific signed-in identity — used both on
-  // an explicit sign-out and when the cached token turns out to be invalid.
-  // Also drops the cached analysis: it belongs to whichever account was
-  // signed in when it was captured, and showing it to a different account
-  // signing in later on the same browser would leak that scan's content.
+  // Clears the signed-in identity — used both on an explicit sign-out and
+  // when the stored token turns out to be invalid.
   const clearAuthedState = useCallback(async () => {
     resetAuthedState();
-    await Promise.all([
-      setStorage("authToken", null),
-      setStorage("userProfile", null),
-      setStorage("lastAnalysis", null),
-      setStorage("lastScanId", null),
-      setStorage("lastCapturedImage", null),
-      setStorage("chatHistory", [])
-    ]);
+    await Promise.all([setStorage("authToken", null), setStorage("userProfile", null)]);
   }, [resetAuthedState]);
 
   // Hydrate persisted state on mount
@@ -174,10 +157,7 @@ export function useAlphaState() {
         setUser(profile);
         await setStorage("userProfile", profile);
         setAuthStatus("authenticated");
-
-        if (storage.lastCapturedImage) setCapturedImage(storage.lastCapturedImage);
-        if (storage.chatHistory) setChatMessages(storage.chatHistory);
-        applyAuthenticatedView(storage.lastAnalysis, storage.lastScanId);
+        setViewState("idle");
 
         apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
       } catch (err) {
@@ -186,7 +166,7 @@ export function useAlphaState() {
     }
 
     loadInitialState();
-  }, [applyAuthenticatedView, clearAuthedState]);
+  }, [clearAuthedState]);
 
   // React to auth events arriving asynchronously from the service worker
   // (chrome.runtime.onMessageExternal) while the side panel is open — a
@@ -198,13 +178,13 @@ export function useAlphaState() {
 
       if (changes.authToken.newValue) {
         // Signed in (fresh handoff) — the accompanying userProfile change
-        // fires alongside this in the same batch.
+        // fires alongside this in the same batch. It may be a different
+        // account than the one before, with no sign-out in between, so the
+        // previous scan and chat go first.
         const profile = changes.userProfile?.newValue as UserProfile | undefined;
+        resetScanState();
         setUser(profile ?? null);
         setAuthStatus("authenticated");
-        Promise.all([getStorage("lastAnalysis"), getStorage("lastScanId")]).then(([storedAnalysis, storedScanId]) =>
-          applyAuthenticatedView(storedAnalysis, storedScanId)
-        );
         apiClient.fetchUsageStatus().then(setUsage).catch(console.error);
       } else {
         // Storage is already cleared by whatever caused this — the website's
@@ -216,9 +196,9 @@ export function useAlphaState() {
 
     chrome.storage.onChanged.addListener(handleStorageChange);
     return () => chrome.storage.onChanged.removeListener(handleStorageChange);
-  }, [applyAuthenticatedView, resetAuthedState]);
+  }, [resetScanState, resetAuthedState]);
 
-  // Shows an analyze result and caches it with its scanId. Shared by
+  // Shows an analyze result and keeps its scanId for chat. Shared by
   // triggerScan and retryScan.
   const showScanResult = useCallback(async (result: AnalyzeResponse) => {
     // The scanId is kept beside the analysis, not inside it.
@@ -229,7 +209,6 @@ export function useAlphaState() {
       setViewState("no-chart");
       setAnalysis(analysisOnly);
       setScanId(null);
-      await Promise.all([setStorage("lastAnalysis", analysisOnly), setStorage("lastScanId", null)]);
     } else {
       const finalizedAnalysis: AnalysisResponse = {
         ...analysisOnly,
@@ -238,7 +217,6 @@ export function useAlphaState() {
       setViewState("analyzed");
       setAnalysis(finalizedAnalysis);
       setScanId(newScanId);
-      await Promise.all([setStorage("lastAnalysis", finalizedAnalysis), setStorage("lastScanId", newScanId)]);
     }
 
     // A failure here must not replace the scan result
@@ -263,7 +241,6 @@ export function useAlphaState() {
     setScanId(null);
     setChatMessages([]);
     setCapturedImage(null);
-    await Promise.all([setStorage("chatHistory", []), setStorage("lastCapturedImage", null)]);
 
     try {
       // 1. Capture viewport
@@ -273,7 +250,6 @@ export function useAlphaState() {
       }
 
       setCapturedImage(captureResult.dataUrl);
-      await setStorage("lastCapturedImage", captureResult.dataUrl);
 
       // 2. Request AI technical analysis
       await showScanResult(await apiClient.analyzeChart(captureResult.dataUrl));
@@ -282,8 +258,8 @@ export function useAlphaState() {
     }
   }, [viewState, showScanResult, showScanError]);
 
-  // Action: "Try again" on the scan-failed screen. Re-sends the image saved in
-  // lastCapturedImage without capturing the tab again, so it works even if the
+  // Action: "Try again" on the scan-failed screen. Re-sends the image held in
+  // memory without capturing the tab again, so it works even if the
   // active tab has changed. A failed analysis is refunded by the server, so a
   // retry uses up a scan only when it succeeds.
   const retryScan = useCallback(async () => {
@@ -344,7 +320,6 @@ export function useAlphaState() {
         );
 
         setIsChatRateLimited(false);
-        await setStorage("chatHistory", chatMessagesRef.current);
         return true;
       } catch (err: any) {
         if (err instanceof ApiError && err.code) {
@@ -360,7 +335,6 @@ export function useAlphaState() {
             // SCAN_NOT_FOUND: the scan was deleted, so it can't be chatted about.
             setIsChatRateLimited(false);
             setScanId(null);
-            await setStorage("lastScanId", null);
           }
           return false;
         }
@@ -391,11 +365,6 @@ export function useAlphaState() {
   // picks up to flip authStatus without needing the side panel reopened.
   const signIn = useCallback(async () => {
     await chrome.tabs.create({ url: `${ALPHA_WEB_ORIGIN}/login?source=extension` });
-  }, []);
-
-  // Action: user picked "View Previous Analysis" from the returning chooser.
-  const viewPreviousAnalysis = useCallback(() => {
-    setViewState("analyzed");
   }, []);
 
   const signOut = useCallback(async () => {
@@ -451,7 +420,6 @@ export function useAlphaState() {
     toasts,
     triggerScan,
     retryScan,
-    viewPreviousAnalysis,
     sendMessage,
     openSettings,
     closeSettings,

@@ -1,27 +1,22 @@
 /**
  * Strongly typed chrome.storage.local wrapper
  */
-import type { AnalysisResponse, ChatMessage, UserProfile, UsageStatus } from "@alpha/shared";
+import type { UserProfile, UsageStatus } from "@alpha/shared";
 
+/**
+ * What the extension keeps in the browser. The current scan, its chat and its
+ * screenshot live only in the side panel's memory, never here.
+ */
 export interface StorageData {
   authToken?: string | null;
   userProfile?: UserProfile | null;
   usageStatus?: UsageStatus | null;
-  lastAnalysis?: AnalysisResponse | null;
-  /** The saved scan behind lastAnalysis; chat needs it. Cleared wherever lastAnalysis is. */
-  lastScanId?: string | null;
-  lastCapturedImage?: string | null;
-  chatHistory?: ChatMessage[];
 }
 
 const DEFAULT_STORAGE: StorageData = {
   authToken: null,
   userProfile: null,
   usageStatus: null,
-  lastAnalysis: null,
-  lastScanId: null,
-  lastCapturedImage: null,
-  chatHistory: [],
 };
 
 export async function getStorage<K extends keyof StorageData>(key: K): Promise<StorageData[K]> {
