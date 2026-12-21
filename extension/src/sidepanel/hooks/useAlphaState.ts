@@ -139,8 +139,8 @@ function savedToastMessage(analysis: AnalysisResponse): string {
 function failedToastMessage(err: unknown, captureFailed: boolean): string {
   if (captureFailed) return "Scan failed. It wasn't counted.";
   const status = err instanceof ApiError ? err.status : 0;
-  const counted = status === 500 || (status >= 400 && status < 500);
-  return counted ? "Scan failed. It wasn't counted." : "Scan failed.";
+  const notCounted = status === 500 || (status >= 400 && status < 500);
+  return notCounted ? "Scan failed. It wasn't counted." : "Scan failed.";
 }
 
 /**
@@ -262,14 +262,6 @@ export function useAlphaState() {
     }
   }, []);
 
-  /** Removes a row the user's own action removed (a delete, or a 404 from open or chat). */
-  const removeHistoryRow = useCallback((id: string) => {
-    listChangeRef.current++;
-    deletedIdsRef.current.add(id);
-    screenshotsRef.current.delete(id);
-    setHistory((prev) => ({ ...prev, items: prev.items.filter((item) => item.id !== id) }));
-  }, []);
-
   /** Puts a just-saved scan on top, from the analyze response; the next refresh brings the server's values. */
   const addHistoryRow = useCallback((scanId: string, analysis: AnalysisResponse) => {
     listChangeRef.current++;
@@ -320,6 +312,34 @@ export function useAlphaState() {
     firstPageRef.current = request;
     return request;
   }, []);
+
+  /**
+   * Removes a row the user's own action removed (a delete, or a 404 from open or chat).
+   * If that empties the loaded rows while there are more on the server, there is no
+   * cached list any more: skeletons show and the first page is requested again.
+   */
+  const removeHistoryRow = useCallback(
+    (id: string) => {
+      listChangeRef.current++;
+      deletedIdsRef.current.add(id);
+      screenshotsRef.current.delete(id);
+
+      // Every row deleted this session is in deletedIdsRef already, so two removes
+      // before the next render agree on whether the list is now empty.
+      const deleted = deletedIdsRef.current;
+      const isEmptied = (cache: HistoryCache) =>
+        cache.status === "loaded" && cache.cursor !== null && cache.items.every((item) => deleted.has(item.id));
+
+      const reload = isEmptied(historyRef.current);
+      setHistory((prev) =>
+        isEmptied(prev)
+          ? { ...EMPTY_HISTORY, status: "loading", epoch: prev.epoch + 1 }
+          : { ...prev, items: prev.items.filter((item) => item.id !== id) }
+      );
+      if (reload) loadFirstPage();
+    },
+    [loadFirstPage]
+  );
 
   /** The first load, or Retry on Load error: skeletons show until it ends. */
   const loadHistory = useCallback(() => {

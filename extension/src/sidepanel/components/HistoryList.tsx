@@ -208,7 +208,7 @@ export const HistoryList: FunctionalComponent<HistoryListProps> = ({
         </div>
       )}
 
-      {status === "loaded" && items.length === 0 && (
+      {status === "loaded" && items.length === 0 && !hasMore && (
         <div className="min-h-full flex flex-col items-center justify-center text-center gap-3.5 px-9 pt-8 pb-20 animate-fade-in">
           <span className="w-12 h-12 rounded-card bg-raised border border-hairline flex items-center justify-center">
             <History className="w-5 h-5 text-muted" aria-hidden="true" />
