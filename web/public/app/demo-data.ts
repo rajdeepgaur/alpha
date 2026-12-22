@@ -16,7 +16,7 @@ export interface DemoIndexEntry {
   credit?: string;
   /**
    * The chart's date, "YYYY-MM-DD", when the scan was run on a past chart (TradingView
-   * replay). The page shows this date with the time of day the scan was run.
+   * replay). The page shows it as the chart's date, with no time.
    */
   chartDate?: string;
 }
@@ -25,8 +25,8 @@ export interface DemoScan {
   folder: string;
   credit?: string;
   chartUrl: string;
-  /** When the page says the scan was made (ISO): chartDate at the scan's local time, else createdAt. */
-  shownAt: string;
+  /** The chart's date, shown as "chart of 16 Sep 2026". */
+  chartDay: Date;
   detail: ScanDetailResponse;
 }
 
@@ -37,20 +37,14 @@ const chartFiles = import.meta.glob<string>("./demo-data/*/chart.webp", {
   import: "default",
 });
 
-/** `createdAt`'s time of day (in the viewer's time zone) on `chartDate`. */
-function shownAt(createdAt: string, chartDate: string | undefined): string {
+/**
+ * The chart's day as a local date (no time, so it doesn't move with the viewer's
+ * time zone): chartDate when given, else the day of createdAt.
+ */
+function chartDay(createdAt: string, chartDate: string | undefined): Date {
   const match = chartDate ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(chartDate) : null;
-  if (!match) return createdAt;
-  const scanned = new Date(createdAt);
-  const shown = new Date(
-    Number(match[1]),
-    Number(match[2]) - 1,
-    Number(match[3]),
-    scanned.getHours(),
-    scanned.getMinutes(),
-    scanned.getSeconds(),
-  );
-  return shown.toISOString();
+  if (!match) return new Date(createdAt);
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
 /** The index's scans that have both files and pass ScanDetailResponseSchema, in index order. */
@@ -76,7 +70,7 @@ export function loadDemoScans(): DemoScan[] {
       folder: entry.folder,
       credit: entry.credit,
       chartUrl,
-      shownAt: shownAt(parsed.data.scan.createdAt, entry.chartDate),
+      chartDay: chartDay(parsed.data.scan.createdAt, entry.chartDate),
       detail: parsed.data,
     });
   }

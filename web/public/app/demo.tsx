@@ -21,21 +21,9 @@ const VERDICT_PILL: Partial<Record<Verdict, string>> = {
   NEUTRAL: "text-amber border border-amber",
 };
 
-/** "12 Dec 2026" */
-function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
-}
-
-/** "12 Dec 2026, 09:40 GMT+5:30" in the viewer's time zone. */
-function formatScanned(iso: string): string {
-  return new Date(iso).toLocaleString([], {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZoneName: "short",
-  });
+/** "16 Sep 2026" */
+function formatDay(day: Date): string {
+  return day.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** The 0-based scan index from ?scan=<n> (1-based); the first scan when absent or out of range. */
@@ -67,7 +55,7 @@ function Picker({ selected, onSelect }: { selected: number; onSelect: (i: number
       aria-label="Saved scans"
       className="no-scrollbar flex gap-2.5 sm:gap-3 overflow-x-auto -mx-5 px-5 sm:mx-0 sm:px-0 sm:overflow-visible"
     >
-      {scans.map(({ shownAt, detail: { scan } }, i) => {
+      {scans.map(({ chartDay, detail: { scan } }, i) => {
         const isSelected = i === selected;
         return (
           <button
@@ -90,7 +78,7 @@ function Picker({ selected, onSelect }: { selected: number; onSelect: (i: number
                 </span>
               )}
             </span>
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
               <span
                 className={`font-sans font-bold text-10 tracking-[0.04em] px-[7px] py-[3px] rounded-[5px] ${
                   VERDICT_PILL[scan.verdict] ?? "text-ink bg-raised-2"
@@ -98,7 +86,7 @@ function Picker({ selected, onSelect }: { selected: number; onSelect: (i: number
               >
                 {scan.verdict}
               </span>
-              <span className="font-mono text-11 text-muted whitespace-nowrap">{formatDay(shownAt)}</span>
+              <span className="font-mono text-11 text-muted whitespace-nowrap">{formatDay(chartDay)}</span>
             </span>
           </button>
         );
@@ -114,12 +102,12 @@ function Chart({ demo }: { demo: DemoScan }) {
     <figure className="m-0 flex flex-col gap-2">
       <img
         src={demo.chartUrl}
-        alt={`Chart of ${label || "the scanned asset"}, as scanned on ${formatScanned(demo.shownAt)}`}
+        alt={`Chart of ${label || "the scanned asset"} on ${formatDay(demo.chartDay)}`}
         className="block w-full aspect-[2/1] object-contain bg-raised border border-hairline rounded-card"
       />
       <figcaption className="flex justify-between items-center gap-x-2.5 gap-y-1 flex-wrap font-sans text-13 text-muted">
         <span>
-          {label && `${label} · `}scanned {formatScanned(demo.shownAt)}
+          {label && `${label} · `}chart of {formatDay(demo.chartDay)}
         </span>
         {demo.credit && <span className="text-13 text-ink/80">{demo.credit}</span>}
       </figcaption>
@@ -135,8 +123,6 @@ function Analysis({ demo, onShowToast }: { demo: DemoScan; onShowToast: (msg: st
       <VerdictCard
         verdict={analysis.verdict}
         summary={analysis.summary || analysis.message}
-        timestamp={demo.shownAt}
-        showDate
         asset={analysis.asset}
         timeframe={analysis.timeframe}
       />
@@ -285,8 +271,7 @@ function DemoPage() {
         >
           <Info className="w-4 h-4 shrink-0 mt-px text-amber" aria-hidden="true" />
           <span className="font-sans text-13 leading-[1.55] text-ink">
-            These are saved examples, shown as they were on their scan dates. They are not live analysis and not
-            financial advice.
+            These are saved examples on past charts. They are not live analysis and not financial advice.
           </span>
         </div>
       </div>
