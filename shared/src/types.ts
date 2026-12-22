@@ -11,7 +11,6 @@ import {
   ScanDetailResponseSchema,
   ChatMessageSchema,
   ChatRequestSchema,
-  UserPlanSchema,
   UserProfileSchema,
   UsageStatusSchema
 } from "./schemas.js";
@@ -27,7 +26,6 @@ export type ScanListResponse = z.infer<typeof ScanListResponseSchema>;
 export type ScanDetailResponse = z.infer<typeof ScanDetailResponseSchema>;
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
-export type UserPlan = z.infer<typeof UserPlanSchema>;
 export type UserProfile = z.infer<typeof UserProfileSchema>;
 export type UsageStatus = z.infer<typeof UsageStatusSchema>;
 

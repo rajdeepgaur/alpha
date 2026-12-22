@@ -51,7 +51,7 @@ export const Header: FunctionalComponent<HeaderProps> = ({
   onOpenHistory,
   historyButtonRef,
 }) => {
-  const isLow = usage !== null && !usage.isPro && usage.scansRemaining <= 0;
+  const isLow = usage !== null && usage.scansRemaining <= 0;
   const isPast = scan?.date !== undefined;
   const hasChips = Boolean(scan && (isPast || scan.asset || scan.timeframe));
 
@@ -70,7 +70,7 @@ export const Header: FunctionalComponent<HeaderProps> = ({
               <span
                 className={`w-[5px] h-[5px] rounded-full inline-block ${isLow ? "bg-red" : "bg-teal-2"}`}
               />
-              {usage.isPro ? "Unlimited scans" : `${usage.scansRemaining}/${usage.maxDailyScans} scans`}
+              {`${usage.scansRemaining}/${usage.maxDailyScans} scans`}
             </div>
           )}
 

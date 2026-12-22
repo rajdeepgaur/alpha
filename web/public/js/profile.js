@@ -51,14 +51,12 @@ import { sendToExtension } from "./extension-bridge.js";
     emailEl.textContent = user.email;
 
     clearSkeleton(scanCountEl);
-    scanCountEl.textContent = usage.isPro
-      ? usage.scanCount + " (unlimited)"
-      : usage.scanCount + " of " + usage.maxDailyScans;
+    scanCountEl.textContent = usage.scanCount + " of " + usage.maxDailyScans;
 
     clearSkeleton(usageBarEl);
-    var pct = usage.isPro ? 100 : Math.min(100, (usage.scanCount / usage.maxDailyScans) * 100);
+    var pct = Math.min(100, (usage.scanCount / usage.maxDailyScans) * 100);
     usageBarEl.style.width = pct + "%";
-    usageBarEl.className = "h-full rounded-full " + (usage.scansRemaining > 0 || usage.isPro ? "bg-teal" : "bg-red");
+    usageBarEl.className = "h-full rounded-full " + (usage.scansRemaining > 0 ? "bg-teal" : "bg-red");
   }
 
   loadProfile().catch(function (err) {

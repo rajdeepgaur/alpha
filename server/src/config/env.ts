@@ -31,7 +31,7 @@ const EnvSchema = z.object({
         .map((email) => email.trim().toLowerCase())
         .filter(Boolean)
     ),
-  // Scans per user per UTC day, unless a subscriptions row sets its own limit.
+  // Scans per user per UTC day.
   FREE_DAILY_SCAN_LIMIT: z.coerce.number().int().positive().default(10),
   // Chat messages each user may send per UTC day, across all their scans.
   CHAT_DAILY_LIMIT: z.coerce.number().int().positive().default(50)

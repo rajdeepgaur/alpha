@@ -187,14 +187,11 @@ export const ChatRequestSchema = z
   })
   .strict();
 
-export const UserPlanSchema = z.enum(["FREE", "PRO"]);
-
 export const UserProfileSchema = z.object({
   id: z.string(),
   email: z.string().email(),
   name: z.string().nullable().optional(),
   avatarUrl: z.string().nullable().optional(),
-  plan: UserPlanSchema.default("FREE"),
   createdAt: z.string()
 });
 
@@ -203,6 +200,5 @@ export const UsageStatusSchema = z.object({
   date: z.string(), // "YYYY-MM-DD"
   scanCount: z.number().int().nonnegative(),
   maxDailyScans: z.number().int().positive(),
-  scansRemaining: z.number().int().nonnegative(),
-  isPro: z.boolean()
+  scansRemaining: z.number().int().nonnegative()
 });

@@ -1,43 +1,22 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { env } from "../config/env.js";
 import { db } from "../db/index.js";
-import { dailyUsage, subscriptions } from "../db/schema.js";
-
-export interface Entitlement {
-  plan: string;
-  dailyScanLimit: number | null;
-}
-
-// No `subscriptions` row means FREE plan at the env default — rows are only
-// created when a user actually upgrades.
-export async function getEntitlement(userId: string): Promise<Entitlement> {
-  const [row] = await db
-    .select({ plan: subscriptions.plan, dailyScanLimit: subscriptions.dailyScanLimit })
-    .from(subscriptions)
-    .where(eq(subscriptions.userId, userId))
-    .limit(1);
-
-  return row ?? { plan: "FREE", dailyScanLimit: env.FREE_DAILY_SCAN_LIMIT };
-}
 
 export async function checkAndIncrementQuota(
   userId: string,
-  dailyScanLimit: number | null,
   today: string // "YYYY-MM-DD" in UTC
 ): Promise<boolean> {
-  if (dailyScanLimit === null) return true; // unlimited plan (e.g. PRO)
-
   const result = await db.execute(sql`
     INSERT INTO daily_usage (user_id, date, scan_count)
     VALUES (${userId}, ${today}, 1)
     ON CONFLICT (user_id, date)
     DO UPDATE SET scan_count = daily_usage.scan_count + 1, updated_at = NOW()
-    WHERE daily_usage.scan_count < ${dailyScanLimit}
+    WHERE daily_usage.scan_count < ${env.FREE_DAILY_SCAN_LIMIT}
     RETURNING scan_count;
   `);
 
-  return result.rows.length > 0; // false if the resolved limit is already consumed today
+  return result.rows.length > 0; // false if today's limit is already used up
 }
 
 /**
@@ -61,8 +40,7 @@ export async function refundQuota(userId: string, date: string): Promise<void> {
 export async function consumeDailyScan(request: FastifyRequest, reply: FastifyReply): Promise<string | null> {
   const user = request.user!;
   const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD" in UTC
-  const entitlement = await getEntitlement(user.id);
-  const allowed = await checkAndIncrementQuota(user.id, entitlement.dailyScanLimit, today);
+  const allowed = await checkAndIncrementQuota(user.id, today);
 
   if (!allowed) {
     reply.code(429).send({

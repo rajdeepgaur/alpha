@@ -1,14 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import type { UsageStatus } from "@alpha/shared";
+import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import { dailyUsage } from "../db/schema.js";
 import { authenticate } from "../middleware/auth.js";
-import { getEntitlement } from "../middleware/quota.js";
 import { buildUserProfile } from "../services/user-profile.js";
-
-// Sentinel used for unlimited (PRO) plans — UsageStatusSchema requires finite numbers.
-const UNLIMITED_SENTINEL = 999_999;
 
 export const userRoute: FastifyPluginAsync = async (fastify) => {
   fastify.get("/user/me", { preHandler: [authenticate] }, async (request, reply) => {
@@ -18,7 +15,6 @@ export const userRoute: FastifyPluginAsync = async (fastify) => {
 
   fastify.get("/user/usage", { preHandler: [authenticate] }, async (request, reply) => {
     const user = request.user!;
-    const entitlement = await getEntitlement(user.id);
     const today = new Date().toISOString().slice(0, 10);
 
     const [row] = await db
@@ -28,18 +24,15 @@ export const userRoute: FastifyPluginAsync = async (fastify) => {
       .limit(1);
 
     const scanCount = row?.scanCount ?? 0;
-    const isPro = entitlement.plan === "PRO";
-    const maxDailyScans = entitlement.dailyScanLimit ?? UNLIMITED_SENTINEL;
-    const scansRemaining =
-      entitlement.dailyScanLimit === null ? UNLIMITED_SENTINEL : Math.max(0, entitlement.dailyScanLimit - scanCount);
+    const maxDailyScans = env.FREE_DAILY_SCAN_LIMIT;
+    const scansRemaining = Math.max(0, maxDailyScans - scanCount);
 
     const usage: UsageStatus = {
       userId: user.id,
       date: today,
       scanCount,
       maxDailyScans,
-      scansRemaining,
-      isPro
+      scansRemaining
     };
 
     return reply.send(usage);
