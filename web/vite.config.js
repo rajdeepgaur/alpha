@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import preact from "@preact/preset-vite";
 import { fileURLToPath, URL } from "node:url";
 
 // Source files stay exactly where they already live (public/) — this only
@@ -9,10 +10,21 @@ const entry = (name) => fileURLToPath(new URL(`./public/${name}`, import.meta.ur
 
 export default defineConfig({
   root,
+  plugins: [preact()],
+  resolve: {
+    // The extension's files must use the same preact as the page: two copies
+    // crash it. preact 11 must never be pulled in beside 10.
+    dedupe: ["preact", "lucide-preact"]
+  },
   // .env files live beside package.json (web/), not under the overridden
   // `root` above — without this, Vite looks for them in public/ instead.
   envDir: fileURLToPath(new URL(".", import.meta.url)),
-  server: { port: 5510 },
+  server: {
+    port: 5510,
+    // The demo page imports the extension's result components from
+    // ../extension, which is outside `root`; allow the whole repo in dev.
+    fs: { allow: [fileURLToPath(new URL("..", import.meta.url))] }
+  },
   build: {
     outDir: fileURLToPath(new URL("./dist", import.meta.url)),
     emptyOutDir: true,
@@ -23,7 +35,8 @@ export default defineConfig({
         authComplete: entry("auth-complete.html"),
         profile: entry("profile.html"),
         privacy: entry("privacy.html"),
-        terms: entry("terms.html")
+        terms: entry("terms.html"),
+        demo: entry("demo.html")
       }
     }
   }

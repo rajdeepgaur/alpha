@@ -1,0 +1,65 @@
+{
+    "scan": {
+        "id": "8a9e08ba-5cce-46b7-bb79-31ac8dedaa3e",
+        "asset": "Sagility Limited (NSE)",
+        "timeframe": "1D",
+        "verdict": "NEUTRAL",
+        "summary": "Daily price action remains range-bound, roughly between 38 and 48. The latest close at 42.66 is below the visible moving-average cluster around 43.44–44.14, showing near-term weakness, but price is approaching support rather than confirming a larger breakdown. A close above resistance or below support is needed to establish a clearer swing direction.",
+        "createdAt": "2026-12-22T12:55:47.365Z",
+        "messageCount": 4,
+        "analysis": {
+            "chartDetected": true,
+            "asset": "Sagility Limited (NSE)",
+            "price": "42.66",
+            "timeframe": "1D",
+            "verdict": "NEUTRAL",
+            "summary": "Daily price action remains range-bound, roughly between 38 and 48. The latest close at 42.66 is below the visible moving-average cluster around 43.44–44.14, showing near-term weakness, but price is approaching support rather than confirming a larger breakdown. A close above resistance or below support is needed to establish a clearer swing direction.",
+            "bullishScenario": {
+                "confirmationTrigger": "Daily close above 44.15 to reclaim the visible moving-average cluster; a move above 47.00–47.20 would strengthen the range breakout case.",
+                "invalidationLevel": "Daily close below 41.70",
+                "keyLevelsToWatch": "Support: 42.00–42.35, then 41.70 and 39.00 | Resistance: 43.44–44.15, 46.00, then 47.00–47.20"
+            },
+            "bearishScenario": {
+                "confirmationTrigger": "Daily close below 42.00–42.30 support, followed by continued trade below 41.70.",
+                "invalidationLevel": "Daily close above 44.15",
+                "keyLevelsToWatch": "Resistance: 43.44–44.15 | Support: 42.00–42.30, then 41.70, 40.00, and 39.00"
+            },
+            "technicalConfluences": {
+                "trend": "Broad, volatile range since the visible June low near 38–39; short-term price action has weakened after rejection near 47 and is now below the visible moving averages.",
+                "patterns": "Sideways consolidation with repeated swings between roughly 38 and 48; recent pullback from the upper part of the range, with support near 42–42.35 being tested.",
+                "indicators": [
+                    "Price at 42.66 is below the visible moving-average cluster labeled approximately 43.44, 43.74, 43.79, 44.12, and 44.14.",
+                    "Recent candles show lower prices after rejection in the 46–47 area.",
+                    "Latest visible volume is 11.15M versus the displayed 29.05M volume average; no clear volume expansion is visible on the latest decline."
+                ]
+            },
+            "timestamp": "2026-12-22T12:55:47.126Z"
+        }
+    },
+    "messages": [
+        {
+            "id": "81e68d9a-7a39-4cad-8b33-75566b2dba24",
+            "role": "user",
+            "content": "What breakout level on Sagility confirm the bullish case?",
+            "createdAt": "2026-12-22T13:01:18.945Z"
+        },
+        {
+            "id": "09b039c7-9575-4a26-a24f-0f7b5ca67c9f",
+            "role": "assistant",
+            "content": "A **daily close above 44.15** is the first bullish confirmation, reclaiming the moving-average cluster. The stronger range-breakout signal is a **daily close above 47.00–47.20**, ideally followed by continued trading above that zone. A close below **41.70** would invalidate the bullish setup.",
+            "createdAt": "2026-12-22T13:01:24.137Z"
+        },
+        {
+            "id": "618fd5c0-4b9c-4eed-9a7b-94088b3251c2",
+            "role": "user",
+            "content": "Why is there no clear directional lean right now?",
+            "createdAt": "2026-12-22T13:01:26.693Z"
+        },
+        {
+            "id": "ca601ae2-5f41-4797-8968-745d8f5dd154",
+            "role": "assistant",
+            "content": "There’s no reliable directional edge because Sagility is still inside its broad **38–48 daily range**. Price at **42.66** is near support at **42.00–42.35**, but remains below the **43.44–44.15 moving-average cluster**—weak in the near term, yet not a confirmed breakdown.\n\nThe range needs to resolve before assigning a stronger swing bias: a daily close **above 44.15** would improve the bullish case, while a close **below 42.00–42.30**, followed by weakness below **41.70**, would confirm the bearish case. Until then, price is between support and resistance, so the structure remains neutral.",
+            "createdAt": "2026-12-22T13:01:30.010Z"
+        }
+    ]
+}

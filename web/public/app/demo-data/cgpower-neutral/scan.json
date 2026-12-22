@@ -1,0 +1,65 @@
+{
+    "scan": {
+        "id": "df3d41c5-b26f-40dd-a221-495e5593d181",
+        "asset": "CGPOWER",
+        "timeframe": "1D",
+        "verdict": "NEUTRAL",
+        "summary": "Daily price is testing support near 838–846 after a sharp rejection from the 920–930 area. The broader advance remains visible, but price is below the Bollinger midline and the recent range has not resolved; a support hold or a confirmed breakdown is still needed.",
+        "createdAt": "2026-12-22T13:21:39.024Z",
+        "messageCount": 4,
+        "analysis": {
+            "chartDetected": true,
+            "asset": "CGPOWER",
+            "price": "851.55",
+            "timeframe": "1D",
+            "verdict": "NEUTRAL",
+            "summary": "Daily price is testing support near 838–846 after a sharp rejection from the 920–930 area. The broader advance remains visible, but price is below the Bollinger midline and the recent range has not resolved; a support hold or a confirmed breakdown is still needed.",
+            "bullishScenario": {
+                "confirmationTrigger": "Daily close above 887.27, followed by a reclaim of 920–930, would strengthen the bullish case.",
+                "invalidationLevel": "Daily close below 838–830 support.",
+                "keyLevelsToWatch": "Support: 846–838, then 830 | Resistance: 887, then 920–930"
+            },
+            "bearishScenario": {
+                "confirmationTrigger": "Daily close below 838–830 support would confirm a range breakdown.",
+                "invalidationLevel": "Daily close back above 887.27, with stronger invalidation above 920–930.",
+                "keyLevelsToWatch": "Support: 846–838, then 830 | Resistance: 887, then 920–930"
+            },
+            "technicalConfluences": {
+                "trend": "The larger daily move from the January low remains an advance, but recent price action is range-bound with a sharp pullback from the 920–930 resistance zone.",
+                "patterns": "Broad consolidation after a strong advance; recent bearish rejection near range resistance, with price now testing the lower part of the range.",
+                "indicators": [
+                    "Daily Bollinger Bands: price at 851.55 is near the lower band at 846.22 and below the midline at 887.27.",
+                    "Upper Bollinger Band near 928.31 aligns with the recent 920–930 resistance area.",
+                    "Visible latest volume is below the displayed volume average, so the support test lacks clear volume expansion."
+                ]
+            },
+            "timestamp": "2026-12-22T13:21:38.767Z"
+        }
+    },
+    "messages": [
+        {
+            "id": "1fba4da3-75bf-49e4-994b-f9b5c2cc30cf",
+            "role": "user",
+            "content": "What key horizontal levels should I set alerts for?",
+            "createdAt": "2026-12-22T13:27:25.043Z"
+        },
+        {
+            "id": "89e29787-e456-4633-815f-70cd178fc733",
+            "role": "assistant",
+            "content": "Set alerts at these **daily-chart levels**:\n\n- **846–838 support zone:** Price is testing this area. Watch for a daily hold/rejection or a **daily close below 838**.\n- **830:** Secondary support and added confirmation of a breakdown if price closes below it.\n- **887:** First bullish reclaim level; a daily close above it improves the setup.\n- **920–930:** Major resistance. A confirmed reclaim would strengthen the bullish case.\n\nFor swing decisions, prioritize **daily closes**, not intraday touches. Until price reclaims 887 or breaks below 838–830, the range remains unresolved.",
+            "createdAt": "2026-12-22T13:27:29.135Z"
+        },
+        {
+            "id": "13f9c78a-d250-4e2e-a768-77cd76604810",
+            "role": "user",
+            "content": "Can I take an aggressive trade here, expecting a reversal as the price touches the lower band?",
+            "createdAt": "2026-12-22T13:32:07.904Z"
+        },
+        {
+            "id": "214e9391-422c-4315-891e-6b035cd055e6",
+            "role": "assistant",
+            "content": "You can treat the lower-band test as a **potential reversal area, not a reversal signal**. Price is near **846–838 support**, but it remains below the **887 daily Bollinger midline**, and the broader range has not resolved.\n\nFor an aggressive swing setup, wait for evidence of a hold—such as a clear daily rejection candle or a daily close back above the support zone—then define risk against the **838–830** area. A daily close below **838**, especially below **830**, invalidates the bullish idea. The first meaningful upside test is **887**; **920–930** remains major resistance.\n\nKeep the position size small enough that a move through the invalidation zone is manageable. A touch of the lower band alone is not confirmation.",
+            "createdAt": "2026-12-22T13:32:14.190Z"
+        }
+    ]
+}

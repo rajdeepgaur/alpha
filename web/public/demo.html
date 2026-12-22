@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo — Alpha</title>
+  <meta name="description" content="Five saved Alpha scans: the chart, the analysis and the follow-up questions asked about it. No sign-in needed." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="border-b border-hairline">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 py-4 sm:py-[22px] flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2.5">
+        <span class="font-display font-semibold text-19 text-ink tracking-tight">Alpha</span>
+      </a>
+
+      <nav aria-label="Main" class="flex items-center gap-6 text-14">
+        <a href="/#how-it-works" class="text-muted hover:text-ink transition-colors">How it works</a>
+        <a href="/demo" aria-current="page" class="text-ink">Demo</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Static page: the scans are bundled into the script, so there are no server calls. -->
+  <main id="demo-root" class="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-8 pb-10 sm:pt-14 sm:pb-16 flex flex-col gap-6 sm:gap-8"></main>
+
+  <footer class="border-t border-hairline">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-muted">
+      <span>&copy; 2026 Alpha</span>
+      <div class="flex items-center gap-5">
+        <a href="/privacy" class="hover:text-ink transition-colors">Privacy</a>
+        <a href="/terms" class="hover:text-ink transition-colors">Terms</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="app/demo.tsx"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+{
+    "scan": {
+        "id": "8f152102-4201-4622-9f2c-dc2d43e615fd",
+        "asset": "BBOX",
+        "timeframe": "1D",
+        "verdict": "BEARISH",
+        "summary": "Daily structure is bearish after a steep decline from the June peak, with price below the Ichimoku cloud and key Ichimoku levels. Price is testing support around 732–740; a sustained break lower would expose the next support zone.",
+        "createdAt": "2026-12-22T08:39:59.090Z",
+        "messageCount": 4,
+        "analysis": {
+            "chartDetected": true,
+            "asset": "BBOX",
+            "price": "740.65",
+            "timeframe": "1D",
+            "verdict": "BEARISH",
+            "summary": "Daily structure is bearish after a steep decline from the June peak, with price below the Ichimoku cloud and key Ichimoku levels. Price is testing support around 732–740; a sustained break lower would expose the next support zone.",
+            "bearishScenario": {
+                "invalidationLevel": "Daily close above 878.75, with stronger invalidation above 915.25",
+                "keyLevelsToWatch": "Support: 732–740, then 720 and 680 | Resistance: 800.55, 839.65, and 878.75"
+            },
+            "technicalConfluences": {
+                "trend": "Bearish daily swing structure, with lower highs and lower lows following the June peak.",
+                "patterns": "Sharp post-peak decline and breakdown below the prior 800–840 area; no clear reversal pattern is visible.",
+                "indicators": [
+                    "Price is below the visible Ichimoku cloud and key Ichimoku levels overhead.",
+                    "Ichimoku levels shown include 800.55, 839.65, 878.75, and 915.25.",
+                    "Visible volume on the latest bar is 457.67K, compared with the displayed 318.38K volume average."
+                ]
+            },
+            "timestamp": "2026-12-22T08:39:58.689Z"
+        }
+    },
+    "messages": [
+        {
+            "id": "f9bc55cf-aafb-4721-bd7d-120ad628b244",
+            "role": "user",
+            "content": "What's driving the 1D bearish structure right now?",
+            "createdAt": "2026-12-22T08:40:15.317Z"
+        },
+        {
+            "id": "eb1e6511-95f0-4532-b41c-c93af8a04fc4",
+            "role": "assistant",
+            "content": "The bearish structure is being driven by **successive lower highs and lower lows** since the June peak near 1,090. The decline then broke the prior **800–840** support area, which now acts as overhead resistance.\n\nPrice is also below the Ichimoku levels and cloud, with nearby resistance at **800.55** and further resistance at **839.65–878.75**. That keeps the daily trend biased lower. It is currently testing **732–740** support; today’s close at **740.65** is near that zone, but the higher-than-average volume alone does not confirm a reversal.\n\nA sustained daily break below **732–740** would weaken support and put **720**, then **680**, in view. The bearish structure would need a stronger recovery—first reclaiming **800.55**, with a daily close above **878.75** to invalidate the immediate bearish case.",
+            "createdAt": "2026-12-22T08:40:22.636Z"
+        },
+        {
+            "id": "b5ca88d7-96db-4944-801f-63d316f57ca4",
+            "role": "user",
+            "content": "What invalidates the bearish case at Daily close above 878.75, with stronger invalidation above 915.25?",
+            "createdAt": "2026-12-22T08:40:33.977Z"
+        },
+        {
+            "id": "824c6247-8084-4138-950e-8acbd82209ab",
+            "role": "assistant",
+            "content": "A **daily close above 878.75** would invalidate the immediate bearish setup: it would reclaim a key overhead level and challenge the sequence of lower highs. Treat it as stronger evidence if price follows through and holds above 878.75 on a retest; an intraday wick above it is not enough.\n\nA **daily close above 915.25** would be stronger confirmation of a broader structure shift, showing recovery through the next major resistance area. Until then, rebounds through **800.55** and **839.65** are still tests of resistance—not, by themselves, a confirmed reversal. A close back below 878.75 after a brief break would weaken the invalidation signal.",
+            "createdAt": "2026-12-22T08:40:41.541Z"
+        }
+    ]
+}
