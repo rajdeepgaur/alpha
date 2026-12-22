@@ -11,8 +11,9 @@ import { sendToExtension } from "./extension-bridge.js";
   var errorEl = document.getElementById("profile-error");
   var signOutBtn = document.getElementById("sign-out-btn");
 
+  // The avatar's w-14 h-14 rounded-full stay: they give it its circle.
   function clearSkeleton(el) {
-    el.classList.remove("animate-pulse", "bg-raised-2", "w-32", "w-44", "w-14", "w-16", "w-1/3", "h-3.5", "h-3", "h-4", "rounded");
+    el.classList.remove("animate-pulse", "bg-raised-2", "w-32", "w-44", "w-16", "w-1/3", "h-3.5", "h-3", "h-4", "rounded");
   }
 
   function showError() {

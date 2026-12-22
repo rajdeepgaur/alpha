@@ -35,7 +35,6 @@ export default defineConfig({
         authComplete: entry("auth-complete.html"),
         profile: entry("profile.html"),
         privacy: entry("privacy.html"),
-        terms: entry("terms.html"),
         demo: entry("demo.html")
       }
     }
