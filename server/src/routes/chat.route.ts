@@ -9,7 +9,7 @@ import { addMessage, countUserMessagesToday, getScanAnalysis, recentMessages } f
 
 const CHAT_MESSAGES_PER_MINUTE = 10;
 
-// Messages sent to Gemini with the scan's analysis, the new one included
+// Messages sent to the LLM with the scan's analysis, the new one included
 const CHAT_CONTEXT_MESSAGES = 20;
 
 // The only error text a client sees; the real error stays in the log
@@ -52,7 +52,7 @@ export const chatRoute: FastifyPluginAsync = async (fastify) => {
       return reply.code(404).send({ error: "NOT_FOUND", message: "Scan not found" });
     }
 
-    // 3. Daily chat limit, across all the user's scans, before Gemini is called
+    // 3. Daily chat limit, across all the user's scans, before the LLM is called
     if ((await countUserMessagesToday(userId)) >= env.CHAT_DAILY_LIMIT) {
       return reply.code(429).send({
         error: "CHAT_DAILY_LIMIT_REACHED",

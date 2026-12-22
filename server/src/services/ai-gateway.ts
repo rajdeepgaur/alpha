@@ -1,9 +1,17 @@
-import { ApiError, GoogleGenAI } from "@google/genai";
+import {
+  APICallError,
+  NoObjectGeneratedError,
+  Output,
+  generateText,
+  streamText,
+  type TextStreamPart,
+  type ToolSet
+} from "ai";
 import {
   AnalysisResponse,
   AnalysisResponseSchema
 } from "@alpha/shared";
-import { GEMINI_API_KEY_PLACEHOLDER, env } from "../config/env.js";
+import { llm } from "./llm-provider.js";
 import {
   TECHNICAL_ANALYST_SYSTEM_PROMPT,
   buildTechnicalAnalysisPrompt
@@ -15,46 +23,111 @@ import {
 } from "../prompts/follow-up-analyst.js";
 import { ProcessedImage } from "./image-processor.js";
 
-// The one place the Gemini model is named. Saved scans record it.
-export const GEMINI_MODEL = "gemini-3.5-flash-lite";
-
 // What a saved scan records as its model when the dev mock answered (no API key).
 export const MOCK_MODEL = "mock";
 
-// One Gemini attempt, and how a failed one is retried. 429 is left out on purpose:
+// One LLM attempt, and how a failed one is retried. 429 is left out on purpose:
 // it means the quota is used up, and a retry would spend more of it.
-const GEMINI_RETRY = {
-  timeout: 60_000, // per attempt; this and the delays are in milliseconds
+const LLM_RETRY = {
+  // A scan attempt's limit; for chat, the longest wait for the next stream part.
+  // This and the delays are in milliseconds.
+  timeout: 60_000,
   attempts: 3, // the first call plus two retries
   initialDelay: 1_000,
   maxDelay: 4_000,
-  statusCodes: [408, 500, 502, 503, 504]
+  statusCodes: [408, 500, 502, 503, 504, 529] // 529: Anthropic overloaded
 };
 
+// Sent with every call. The SDK's own retries stay off: nested inside withLlmRetry
+// they would multiply the attempts. The token cap stops the SDK asking Anthropic for its 128k default.
+const CALL_SETTINGS = { maxRetries: 0, maxOutputTokens: 8000 };
+
+function timeoutError(): Error {
+  return Object.assign(new Error(`No reply from the model within ${LLM_RETRY.timeout / 1000} s`), {
+    name: "TimeoutError"
+  });
+}
+
 function isRetryable(err: unknown): boolean {
-  if (err instanceof ApiError) return GEMINI_RETRY.statusCodes.includes(err.status);
+  if (APICallError.isInstance(err)) {
+    // No status: the request never got a reply (can't connect, or the connection dropped)
+    if (err.statusCode === undefined) return true;
+    if (LLM_RETRY.statusCodes.includes(err.statusCode)) return true;
+    return err.cause instanceof Error && err.cause.message === "terminated";
+  }
   if (!(err instanceof Error)) return false;
-  // The SDK aborts an attempt that runs past the timeout. Nothing else aborts one.
-  if (err.name === "AbortError") return true;
+  // Only the timeouts abort an attempt (the SDK's, and openChatStream's).
+  if (err.name === "TimeoutError" || err.name === "AbortError") return true;
   // Node's fetch when it can't connect or gets no reply ("fetch failed"), or loses
   // the connection partway through one ("terminated")
   return err instanceof TypeError && (err.message === "fetch failed" || err.message === "terminated");
 }
 
 /**
- * Owns every Gemini retry. The SDK's own retries stay off: nested inside this
- * loop they would multiply the attempts, and alone they skip network errors.
+ * Owns every LLM retry (the SDK's are off, see CALL_SETTINGS).
  */
-async function withGeminiRetry<T>(call: () => Promise<T>): Promise<T> {
+async function withLlmRetry<T>(call: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await call();
     } catch (err) {
-      if (attempt >= GEMINI_RETRY.attempts || !isRetryable(err)) throw err;
+      if (attempt >= LLM_RETRY.attempts || !isRetryable(err)) throw err;
 
-      const delay = Math.min(GEMINI_RETRY.initialDelay * 2 ** (attempt - 1), GEMINI_RETRY.maxDelay);
+      const delay = Math.min(LLM_RETRY.initialDelay * 2 ** (attempt - 1), LLM_RETRY.maxDelay);
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
+  }
+}
+
+/**
+ * An error's name, status and message, for the log and for the error the routes see.
+ * The SDK's errors carry the whole request (screenshot, prompt, chat), so the
+ * error object itself is never logged or attached as a `cause`.
+ */
+function describeError(err: unknown): string {
+  if (!(err instanceof Error)) return "Unknown error";
+  const status = APICallError.isInstance(err) && err.statusCode !== undefined ? ` ${err.statusCode}` : "";
+  return `${err.name}${status}: ${err.message}`;
+}
+
+type ChatPart = TextStreamPart<ToolSet>;
+
+/** A chat stream part's text; throws on a part that means the reply failed. */
+function textOf(part: ChatPart): string {
+  if (part.type === "text-delta") return part.text;
+  if (part.type === "error") {
+    throw part.error instanceof Error ? part.error : new Error("The reply stream reported an error");
+  }
+  // The SDK aborts the stream when no part arrives in time; nothing else aborts it.
+  if (part.type === "abort") throw timeoutError();
+  return "";
+}
+
+/**
+ * Starts a chat stream and reads it up to its first text, so a failure before any
+ * text can be retried and one after it never repeats text.
+ * Its own timer covers the wait for the first text: the SDK's stream timeouts only
+ * start once the provider answers, so a request that never gets a reply would hang.
+ */
+async function openChatStream(
+  start: (abortSignal: AbortSignal) => AsyncIterator<ChatPart>
+): Promise<{ firstText: string; rest: AsyncIterator<ChatPart> }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(timeoutError()), LLM_RETRY.timeout);
+  const stream = start(controller.signal);
+  try {
+    for (;;) {
+      const { done, value } = await stream.next();
+      if (done) throw new Error("The reply stream ended with no text");
+      const text = textOf(value);
+      if (text) return { firstText: text, rest: stream };
+    }
+  } catch (err) {
+    await stream.return?.().catch(() => undefined);
+    // An abort reports itself in many shapes; whichever came through, it was the timer.
+    throw controller.signal.aborted ? timeoutError() : err;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -62,10 +135,9 @@ export interface AnalyzeChartOptions {
   image: ProcessedImage;
   assetHint?: string;
   timeframeHint?: string;
-  model?: string;
 }
 
-/** A validated analysis and the model that produced it (GEMINI_MODEL, or MOCK_MODEL in dev). */
+/** A validated analysis and the model that produced it (the configured model, or MOCK_MODEL in dev). */
 export interface AnalyzeChartResult {
   analysis: AnalysisResponse;
   model: string;
@@ -76,73 +148,60 @@ export interface FollowUpChatOptions {
   analysisContext: AnalysisResponse;
   messages: PromptMessage[];
   image?: ProcessedImage;
-  model?: string;
 }
 
 /**
- * Multimodal AI Gateway for Technical Chart Analysis powered by Gemini 2.0
+ * Multimodal AI gateway for chart analysis and follow-up chat, on the provider
+ * chosen in the env file (services/llm-provider.ts).
  */
 export class AIGateway {
-  private client: GoogleGenAI | null = null;
-
-  constructor() {
-    // With no key (or the placeholder) the dev mock answers. With a key, a client
-    // that can't be created throws here and stops the server at startup, rather
-    // than serving mock analyses and replies.
-    if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== GEMINI_API_KEY_PLACEHOLDER) {
-      this.client = new GoogleGenAI({
-        apiKey: env.GEMINI_API_KEY,
-        httpOptions: { timeout: GEMINI_RETRY.timeout }
-      });
-    }
-  }
-
   /**
    * Analyzes a financial chart screenshot and generates a structured Trade Setup
    */
   async analyzeChart(options: AnalyzeChartOptions): Promise<AnalyzeChartResult> {
-    const { image, assetHint, timeframeHint, model = GEMINI_MODEL } = options;
+    const { image, assetHint, timeframeHint } = options;
 
     // Fallback simulated response if no API key is configured in dev
-    if (!this.client) {
-      console.info("ℹ️ No GEMINI_API_KEY configured — returning mock technical analysis response for dev");
+    if (!llm) {
+      console.info("ℹ️ No LLM API key configured — returning mock technical analysis response for dev");
       return { analysis: this.getMockAnalysis(assetHint, timeframeHint), model: MOCK_MODEL };
     }
 
-    const client = this.client;
+    const { model, modelName, acceptsTemperature } = llm;
     const userPrompt = buildTechnicalAnalysisPrompt(assetHint, timeframeHint);
 
     try {
-      const response = await withGeminiRetry(() =>
-        client.models.generateContent({
-          model,
-          contents: [
-            {
-              role: "user",
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: image.mimeType,
-                    data: image.base64Data
-                  }
-                },
-                {
-                  text: userPrompt
-                }
-              ]
-            }
-          ],
-          config: {
-            systemInstruction: TECHNICAL_ANALYST_SYSTEM_PROMPT,
-            responseMimeType: "application/json",
-            temperature: 0.1
-          }
-        })
-      );
+      let responseText: string;
+      try {
+        const result = await withLlmRetry(() =>
+          generateText({
+            model,
+            instructions: TECHNICAL_ANALYST_SYSTEM_PROMPT,
+            messages: [
+              {
+                role: "user",
+                content: [
+                  { type: "file", data: image.base64Data, mediaType: image.mimeType },
+                  { type: "text", text: userPrompt }
+                ]
+              }
+            ],
+            // JSON mode where the provider has one (not Anthropic)
+            output: Output.json(),
+            ...(acceptsTemperature ? { temperature: 0.1 } : {}),
+            ...CALL_SETTINGS,
+            timeout: LLM_RETRY.timeout
+          })
+        );
+        responseText = result.text;
+      } catch (err) {
+        // A reply the SDK couldn't parse (say, wrapped in code fences) is cleaned up below
+        if (!NoObjectGeneratedError.isInstance(err)) throw err;
+        responseText = err.text ?? "";
+      }
 
-      const responseText = response.text;
       if (!responseText) {
-        throw new Error("Empty response received from Gemini Vision model");
+        throw new Error("Empty response received from the model");
       }
 
       // Clean markdown fences if any
@@ -162,21 +221,23 @@ export class AIGateway {
 
       // Strict validation through shared Zod schema
       const validatedResponse = AnalysisResponseSchema.parse(parsedRaw);
-      return { analysis: validatedResponse, model };
-    } catch (err: any) {
-      console.error("❌ Gemini Vision Analysis failed:", err);
-      throw new Error(`AI Analysis failed: ${err.message || "Unknown error"}`);
+      return { analysis: validatedResponse, model: modelName };
+    } catch (err) {
+      const description = describeError(err);
+      console.error(`❌ Chart analysis failed: ${description}`);
+      throw new Error(`AI Analysis failed: ${description}`);
     }
   }
 
   /**
    * Handles follow-up interactive questions with chart & trade setup context,
    * yielding text chunks as they arrive so the caller can stream them onward.
+   * Throws if the reply fails at any point, so a cut or empty reply is never saved.
    */
   async *followUpChatStream(options: FollowUpChatOptions): AsyncGenerator<string> {
-    const { messages, analysisContext, image, model = GEMINI_MODEL } = options;
+    const { messages, analysisContext, image } = options;
 
-    if (!this.client) {
+    if (!llm) {
       const lastMsg = messages[messages.length - 1]?.content || "";
       const mockReply = `[Mock AI Analyst]: Regarding "${lastMsg}", price is currently holding above the key support pivot. Watch the invalidation level at ${
         analysisContext.bullishScenario?.invalidationLevel || "the specified invalidation level"
@@ -190,44 +251,53 @@ export class AIGateway {
       return;
     }
 
-    const client = this.client;
+    const { model, acceptsTemperature } = llm;
     const chatPrompt = buildFollowUpPrompt(analysisContext, messages);
 
-    const parts: any[] = [];
+    const content: Array<
+      { type: "file"; data: string; mediaType: string } | { type: "text"; text: string }
+    > = [];
     if (image) {
-      parts.push({
-        inlineData: {
-          mimeType: image.mimeType,
-          data: image.base64Data
-        }
-      });
+      content.push({ type: "file", data: image.base64Data, mediaType: image.mimeType });
     }
-    parts.push({ text: chatPrompt });
+    content.push({ type: "text", text: chatPrompt });
 
+    let stream: AsyncIterator<ChatPart> | undefined;
     try {
-      // Covers only the start of the stream, so a retry never repeats text
-      const stream = await withGeminiRetry(() =>
-        client.models.generateContentStream({
-          model,
-          contents: [
-            {
-              role: "user",
-              parts
-            }
-          ],
-          config: {
-            systemInstruction: FOLLOW_UP_ANALYST_SYSTEM_PROMPT,
-            temperature: 0.3
-          }
-        })
+      // Retries cover only the start of the stream, so a retry never repeats text
+      const opened = await withLlmRetry(() =>
+        openChatStream((abortSignal) =>
+          streamText({
+            model,
+            instructions: FOLLOW_UP_ANALYST_SYSTEM_PROMPT,
+            messages: [{ role: "user", content }],
+            ...(acceptsTemperature ? { temperature: 0.3 } : {}),
+            ...CALL_SETTINGS,
+            abortSignal,
+            // After the first text: the longest gap between stream parts, so a long reply
+            // isn't cut while it is still arriving
+            timeout: { chunkMs: LLM_RETRY.timeout },
+            // The default handler logs the whole error, request included. Errors are read from the stream instead.
+            onError: () => {}
+          }).fullStream[Symbol.asyncIterator]()
+        )
       );
+      stream = opened.rest;
+      yield opened.firstText;
 
-      for await (const chunk of stream) {
-        if (chunk.text) yield chunk.text;
+      for (;;) {
+        const { done, value } = await stream.next();
+        if (done) return;
+        const text = textOf(value);
+        if (text) yield text;
       }
-    } catch (err: any) {
-      console.error("❌ Gemini Chat follow-up stream failed:", err);
-      throw new Error(`AI Chat failed: ${err.message || "Unknown error"}`);
+    } catch (err) {
+      const description = describeError(err);
+      console.error(`❌ Chat follow-up stream failed: ${description}`);
+      throw new Error(`AI Chat failed: ${description}`);
+    } finally {
+      // Ends the provider request too when the caller stops reading (client gone)
+      await stream?.return?.().catch(() => undefined);
     }
   }
 

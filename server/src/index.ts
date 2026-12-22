@@ -57,7 +57,7 @@ server.setErrorHandler((error: FastifyError, request, reply) => {
   const statusCode = error.statusCode || 500;
 
   if (statusCode >= 500) {
-    // The real message stays in the log: it can hold database, query or Gemini detail.
+    // The real message stays in the log: it can hold database, query or LLM provider detail.
     request.log.error({ err: toLoggableError(error) }, cutQueryParams(error.message));
     reply.code(statusCode).send({
       error: "InternalServerError",
