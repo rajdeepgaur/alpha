@@ -1,9 +1,9 @@
 {
   "scans": [
-    {"folder": "cgpower-neutral", "credit": "Chart by TradingView"},
-    {"folder": "bse-watch", "credit": "Chart by TradingView"},
-    {"folder": "bbox-bearish", "credit": "Chart by TradingView"},
-    {"folder": "sonacoms-bullish", "credit": "Chart by TradingView"},
-    {"folder": "sagility-neutral", "credit": "Chart by TradingView"}
+    {"folder": "cgpower-neutral", "credit": "Chart by TradingView", "chartDate": "2026-09-16"},
+    {"folder": "bse-watch", "credit": "Chart by TradingView", "chartDate": "2026-09-11"},
+    {"folder": "bbox-bearish", "credit": "Chart by TradingView", "chartDate": "2026-07-29"},
+    {"folder": "sonacoms-bullish", "credit": "Chart by TradingView", "chartDate": "2026-07-01"},
+    {"folder": "sagility-neutral", "credit": "Chart by TradingView", "chartDate": "2025-09-30"}
   ]
 }
