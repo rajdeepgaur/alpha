@@ -42,7 +42,7 @@ export const EmptyState: FunctionalComponent<EmptyStateProps> = ({
   let Icon: typeof AlertCircle | null = null;
 
   if (mode === "no-chart") {
-    title = "I need a chart to assist you with entry position.";
+    title = "No price chart found in this screenshot.";
     description = "Please navigate to a tab displaying a financial price chart (candlesticks, line, or OHLC bars) and trigger the scan again.";
     Icon = AlertCircle;
   } else if (mode === "error") {
