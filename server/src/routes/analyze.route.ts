@@ -1,7 +1,7 @@
 import { FastifyPluginAsync } from "fastify";
 import { AnalyzeRequestSchema } from "@alpha/shared";
 import { processBase64Image } from "../services/image-processor.js";
-import { aiGateway } from "../services/ai-gateway.js";
+import { ContentBlockedError, aiGateway } from "../services/ai-gateway.js";
 import { createScan } from "../services/scan-store.js";
 import { authenticate } from "../middleware/auth.js";
 import { consumeDailyScan, refundQuota } from "../middleware/quota.js";
@@ -39,13 +39,26 @@ export const analyzeRoute: FastifyPluginAsync = async (fastify) => {
         timeframeHint
       }));
     } catch (err) {
-      request.log.error({ err }, "Chart analysis execution failed");
+      const blocked = err instanceof ContentBlockedError;
+      if (blocked) {
+        request.log.info("Chart analysis blocked by the provider's safety filter");
+      } else {
+        request.log.error({ err }, "Chart analysis execution failed");
+      }
 
       // A failed analysis doesn't use up a scan
       try {
         await refundQuota(userId, countedDate);
       } catch (refundErr) {
         request.log.error({ err: refundErr }, "Failed to refund scan quota");
+      }
+
+      // Re-sending the same image would be blocked again, so the message doesn't say "Try again"
+      if (blocked) {
+        return reply.code(422).send({
+          error: "CONTENT_BLOCKED",
+          message: "This screenshot can't be analysed. Try a different chart."
+        });
       }
 
       // Fixed message: the real error, which can carry SDK text, stays in the log

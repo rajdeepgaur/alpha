@@ -35,6 +35,12 @@ export class ApiError extends Error {
 }
 
 const ANALYSIS_FAILED = "Analysis failed. Try again.";
+
+/**
+ * Shown when the server answers `422 CONTENT_BLOCKED` (the provider's safety filter
+ * blocked the scan). The panel hides "Try again" for it: the same image would be blocked again.
+ */
+export const CONTENT_BLOCKED_MESSAGE = "This screenshot can't be analysed. Try a different chart.";
 const CHAT_FAILED = "Couldn't send your message. Try again.";
 const HISTORY_FAILED = "Couldn't load your history. Try again.";
 const OPEN_FAILED = "Couldn't open this scan. Try again.";
@@ -137,7 +143,8 @@ export class ApiClient {
 
     if (!response.ok) {
       // The server's messages are written for the user ("Analysis failed. Try again.").
-      const { message } = await readErrorBody(response);
+      const { error, message } = await readErrorBody(response);
+      if (error === "CONTENT_BLOCKED") throw new ApiError(CONTENT_BLOCKED_MESSAGE, response.status);
       throw new ApiError(message || ANALYSIS_FAILED, response.status);
     }
 

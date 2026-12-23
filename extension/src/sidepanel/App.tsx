@@ -17,6 +17,7 @@ import { SignInGate } from "./components/SignInGate";
 import { Toast } from "./components/Toast";
 import { HistoryDrawer, DRAWER_SLIDE_MS } from "./components/HistoryList";
 import { ScanView } from "./components/ScanView";
+import { CONTENT_BLOCKED_MESSAGE } from "../services/api-client";
 
 export const App: FunctionalComponent = () => {
   const {
@@ -172,7 +173,10 @@ export const App: FunctionalComponent = () => {
                 mode="error"
                 errorMessage={active.errorMessage || "Analysis failed. Try again."}
                 onScanClick={triggerScan}
-                onRetryClick={active.image ? retryScan : undefined}
+                // A blocked screenshot would be blocked again, so it gets no "Try again"
+                onRetryClick={
+                  active.image && active.errorMessage !== CONTENT_BLOCKED_MESSAGE ? retryScan : undefined
+                }
               />
             )}
 

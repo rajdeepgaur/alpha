@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Alpha Website - landing, sign-in, profile, privacy, terms & demo (Vite static build, no SSR)",
+  "description": "Alpha Website - landing, sign-in, profile, privacy & demo (Vite static build, no SSR)",
   "scripts": {
     "build:css": "tailwindcss -i src/input.css -o public/css/styles.css --minify",
     "watch:css": "tailwindcss -i src/input.css -o public/css/styles.css --watch",

@@ -42,6 +42,17 @@ const LLM_RETRY = {
 // they would multiply the attempts. The token cap stops the SDK asking Anthropic for its 128k default.
 const CALL_SETTINGS = { maxRetries: 0, maxOutputTokens: 8000 };
 
+/**
+ * The provider's safety filter blocked the prompt or the reply. Never retried: the same
+ * request would be blocked again. Routes turn it into a fixed message.
+ */
+export class ContentBlockedError extends Error {
+  constructor() {
+    super("The provider's safety filter blocked the request or the reply");
+    this.name = "ContentBlockedError";
+  }
+}
+
 function timeoutError(): Error {
   return Object.assign(new Error(`No reply from the model within ${LLM_RETRY.timeout / 1000} s`), {
     name: "TimeoutError"
@@ -92,9 +103,11 @@ function describeError(err: unknown): string {
 
 type ChatPart = TextStreamPart<ToolSet>;
 
-/** A chat stream part's text; throws on a part that means the reply failed. */
+/** A chat stream part's text; throws on a part that means the reply failed or was blocked. */
 function textOf(part: ChatPart): string {
   if (part.type === "text-delta") return part.text;
+  // A block doesn't throw or stream an error: the stream just finishes with this reason.
+  if (part.type === "finish" && part.finishReason === "content-filter") throw new ContentBlockedError();
   if (part.type === "error") {
     throw part.error instanceof Error ? part.error : new Error("The reply stream reported an error");
   }
@@ -167,7 +180,7 @@ export class AIGateway {
       return { analysis: this.getMockAnalysis(assetHint, timeframeHint), model: MOCK_MODEL };
     }
 
-    const { model, modelName, acceptsTemperature } = llm;
+    const { model, modelName, acceptsTemperature, hasJsonMode, providerOptions } = llm;
     const userPrompt = buildTechnicalAnalysisPrompt(assetHint, timeframeHint);
 
     try {
@@ -186,17 +199,21 @@ export class AIGateway {
                 ]
               }
             ],
-            // JSON mode where the provider has one (not Anthropic)
-            output: Output.json(),
+            // JSON mode where the provider has one. Anthropic's JSON comes from the prompt alone.
+            ...(hasJsonMode ? { output: Output.json() } : {}),
             ...(acceptsTemperature ? { temperature: 0.1 } : {}),
+            providerOptions,
             ...CALL_SETTINGS,
             timeout: LLM_RETRY.timeout
           })
         );
+        // A block doesn't throw: the text is empty and the finish reason says why.
+        if (result.finishReason === "content-filter") throw new ContentBlockedError();
         responseText = result.text;
       } catch (err) {
         // A reply the SDK couldn't parse (say, wrapped in code fences) is cleaned up below
         if (!NoObjectGeneratedError.isInstance(err)) throw err;
+        if (err.finishReason === "content-filter") throw new ContentBlockedError();
         responseText = err.text ?? "";
       }
 
@@ -223,6 +240,10 @@ export class AIGateway {
       const validatedResponse = AnalysisResponseSchema.parse(parsedRaw);
       return { analysis: validatedResponse, model: modelName };
     } catch (err) {
+      if (err instanceof ContentBlockedError) {
+        console.warn("⚠️ Chart analysis blocked by the provider's safety filter");
+        throw err;
+      }
       const description = describeError(err);
       console.error(`❌ Chart analysis failed: ${description}`);
       throw new Error(`AI Analysis failed: ${description}`);
@@ -233,6 +254,7 @@ export class AIGateway {
    * Handles follow-up interactive questions with chart & trade setup context,
    * yielding text chunks as they arrive so the caller can stream them onward.
    * Throws if the reply fails at any point, so a cut or empty reply is never saved.
+   * A safety block throws ContentBlockedError, before or after text has been yielded.
    */
   async *followUpChatStream(options: FollowUpChatOptions): AsyncGenerator<string> {
     const { messages, analysisContext, image } = options;
@@ -251,7 +273,7 @@ export class AIGateway {
       return;
     }
 
-    const { model, acceptsTemperature } = llm;
+    const { model, acceptsTemperature, providerOptions } = llm;
     const chatPrompt = buildFollowUpPrompt(analysisContext, messages);
 
     const content: Array<
@@ -272,6 +294,7 @@ export class AIGateway {
             instructions: FOLLOW_UP_ANALYST_SYSTEM_PROMPT,
             messages: [{ role: "user", content }],
             ...(acceptsTemperature ? { temperature: 0.3 } : {}),
+            providerOptions,
             ...CALL_SETTINGS,
             abortSignal,
             // After the first text: the longest gap between stream parts, so a long reply
@@ -292,6 +315,11 @@ export class AIGateway {
         if (text) yield text;
       }
     } catch (err) {
+      // Passed on as itself, so the route can tell a block (before or after text) from a failure
+      if (err instanceof ContentBlockedError) {
+        console.warn("⚠️ Chat reply blocked by the provider's safety filter");
+        throw err;
+      }
       const description = describeError(err);
       console.error(`❌ Chat follow-up stream failed: ${description}`);
       throw new Error(`AI Chat failed: ${description}`);

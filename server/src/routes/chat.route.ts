@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { Readable } from "node:stream";
 import { ChatRequestSchema } from "@alpha/shared";
 import { processBase64Image, ProcessedImage } from "../services/image-processor.js";
-import { aiGateway } from "../services/ai-gateway.js";
+import { ContentBlockedError, aiGateway } from "../services/ai-gateway.js";
 import { authenticate } from "../middleware/auth.js";
 import { env } from "../config/env.js";
 import { addMessage, countUserMessagesToday, getScanAnalysis, recentMessages } from "../services/scan-store.js";
@@ -14,6 +14,9 @@ const CHAT_CONTEXT_MESSAGES = 20;
 
 // The only error text a client sees; the real error stays in the log
 const CHAT_REPLY_FAILED = "Failed to generate a reply.";
+
+// Sent when the provider's safety filter blocks a reply
+const CHAT_REPLY_BLOCKED = "I can only help with the technical analysis of this chart.";
 
 const chatRateLimit = {
   max: CHAT_MESSAGES_PER_MINUTE,
@@ -89,12 +92,24 @@ export const chatRoute: FastifyPluginAsync = async (fastify) => {
           yield chunk;
         }
       } catch (err) {
-        request.log.error({ err }, "Follow-up chat stream failed");
-        yield `\n\n${CHAT_REPLY_FAILED}`;
-        return; // a failed reply is not saved
+        if (!(err instanceof ContentBlockedError)) {
+          request.log.error({ err }, "Follow-up chat stream failed");
+          yield `\n\n${CHAT_REPLY_FAILED}`;
+          return; // a failed reply is not saved
+        }
+
+        request.log.info("Chat reply blocked by the provider's safety filter");
+        if (replyText !== "") {
+          // Blocked part way: end on the fixed line and save nothing, as for a failed reply
+          yield `\n\n${CHAT_REPLY_BLOCKED}`;
+          return;
+        }
+        // Blocked before any text: the fixed line is the reply, saved so the chat stays in pairs
+        replyText = CHAT_REPLY_BLOCKED;
+        yield CHAT_REPLY_BLOCKED;
       }
 
-      // Reached only when the stream ended without error. If the client
+      // Reached only when the stream ended without error, or was blocked before any text. If the client
       // disconnects mid-reply, the generator is closed at its current `yield`
       // and this never runs, so no partial reply is saved.
       if (replyText.trim() === "") return;
