@@ -5,7 +5,7 @@ import { bearer } from "better-auth/plugins/bearer";
 import { db } from "../db/index.js";
 import { env } from "../config/env.js";
 
-// Fixed extension ID derived from extension/.secrets/extension-key.pem (see AGENTS.md).
+// Fixed extension ID: Chrome derives it from the public `key` in extension/manifest.config.ts.
 export const ALPHA_EXTENSION_ID = "akbfcmllndjdgjddphoemchomhpjmflh";
 
 /**

@@ -112,7 +112,7 @@ await server.register(cors, {
   allowedHeaders: ["Content-Type", "Authorization"],
   // Lets browser JS read Better Auth's bearer-token handoff header across the
   // website↔API subdomain boundary — without this it's invisible to fetch()
-  // even though it's present in the raw network response (see AGENTS.md §2a).
+  // even though it's present in the raw network response.
   exposedHeaders: ["set-auth-token"]
 });
 

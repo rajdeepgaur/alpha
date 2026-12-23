@@ -122,7 +122,7 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
   if (message.type === "ALPHA_AUTH_SUCCESS") {
     // This is the extension's only credential — it has no cookie jar, so it
     // must survive a browser restart, unlike a short-lived token that could
-    // be re-derived from something else (see AGENTS.md §2a).
+    // be re-derived from something else.
     const token = message.token as string | undefined;
     const user = message.user as UserProfile | undefined;
 

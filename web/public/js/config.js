@@ -12,5 +12,5 @@ function requireEnv(value, name, devFallback) {
 
 export const API_ORIGIN = requireEnv(import.meta.env.VITE_API_ORIGIN, "VITE_API_ORIGIN", "http://localhost:3001");
 
-// Fixed extension ID derived from extension/.secrets/extension-key.pem (see AGENTS.md).
+// Fixed extension ID: Chrome derives it from the public `key` in extension/manifest.config.ts.
 export const ALPHA_EXTENSION_ID = "akbfcmllndjdgjddphoemchomhpjmflh";
