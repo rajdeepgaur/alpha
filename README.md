@@ -2,7 +2,7 @@
 
 Alpha is an AI assistant for technical analysis of stock charts. Open a chart in Chrome, open Alpha's side panel and press Scan: Alpha screenshots the chart, has an LLM describe it (trend, key levels, a bias and the scenarios that would confirm or break it), saves the scan, and lets you ask follow-up questions about it.
 
-**See it without installing anything:** the [demo page](https://rajdeepgaur.tech/demo) (`web/public/demo.html` in this repo) shows five real scans with their follow-up chats. No sign-in needed.
+**See it without installing anything:** the [demo page](https://alpha.rajdeepgaur.tech/demo) (`web/public/demo.html` in this repo) shows five real scans with their follow-up chats. No sign-in needed.
 
 ![The Alpha demo page: a saved scan with its chart, verdict and scenario matrix](docs/demo-screenshot.png)
 
@@ -32,7 +32,7 @@ Each user gets a daily scan limit and a daily chat limit, set in the server's en
 
 ### What you need
 
-- Node.js 20 or later, and npm
+- Node.js 22 or later (the server's AI SDK packages need it), and npm
 - Google Chrome
 - A [Neon](https://neon.tech) Postgres database. The server uses Neon's serverless HTTP driver, so a plain Postgres server won't work as is. The database needs the **pgvector** extension: migration `0000` creates it (`CREATE EXTENSION IF NOT EXISTS vector`), and Neon supports it.
 - A Google OAuth client (Google Cloud console → APIs & Services → Credentials → OAuth client ID, type "Web application"), with this authorised redirect URI: `http://localhost:3001/api/auth/callback/google`
