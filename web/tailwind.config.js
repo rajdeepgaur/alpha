@@ -2,7 +2,12 @@
 export default {
   content: [
     "./public/**/*.html",
-    "./public/js/**/*.js"
+    "./public/js/**/*.js",
+    // The demo page, and the extension components it imports.
+    "./public/app/**/*.{ts,tsx}",
+    "../extension/src/sidepanel/components/VerdictCard.tsx",
+    "../extension/src/sidepanel/components/TradeMatrix.tsx",
+    "../extension/src/sidepanel/components/ConfluenceList.tsx"
   ],
   darkMode: "class",
   theme: {

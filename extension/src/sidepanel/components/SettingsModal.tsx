@@ -1,10 +1,9 @@
 /**
  * SettingsModal Component
- * Account card, daily usage quota, and an upgrade nudge (visual only — no upgrade flow
- * exists yet, per the Settings board).
+ * Account card and daily usage quota.
  */
 import type { FunctionalComponent } from "preact";
-import { Settings, X, ArrowRight } from "lucide-preact";
+import { Settings, X } from "lucide-preact";
 import type { UserProfile, UsageStatus } from "@alpha/shared";
 
 export interface SettingsModalProps {
@@ -20,9 +19,12 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
   onSignOut,
   onClose,
 }) => {
-  const rem = usage?.scansRemaining ?? 2;
-  const max = usage?.maxDailyScans ?? 2;
-  const pct = max > 0 ? Math.max(0, Math.min(100, (rem / max) * 100)) : 0;
+  // Cached usage can belong to a previously signed-in account; show only this user's.
+  const current = usage && usage.userId === user?.id ? usage : null;
+  const pct =
+    current && current.maxDailyScans > 0
+      ? Math.max(0, Math.min(100, (current.scansRemaining / current.maxDailyScans) * 100))
+      : 0;
 
   const handleBackdropClick = (e: MouseEvent) => {
     if (e.target === e.currentTarget) {
@@ -51,14 +53,9 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
 
         {/* Modal Body */}
         <div className="p-4 flex flex-col gap-4 overflow-y-auto max-h-[75vh]">
-          {/* Account & Plan */}
+          {/* Account */}
           <div className="bg-raised border border-hairline rounded-card p-[18px]">
-            <div className="flex items-center justify-between mb-3.5">
-              <span className="font-mono text-10 tracking-wide uppercase text-muted">Authenticated User</span>
-              <span className="font-mono text-10 text-teal-2 bg-teal/10 border border-teal/30 px-2 py-[3px] rounded-[5px]">
-                {user?.plan === "PRO" ? "Pro Plan" : "Free Plan"}
-              </span>
-            </div>
+            <div className="font-mono text-10 tracking-wide uppercase text-muted mb-3.5">Authenticated User</div>
             <div className="flex items-center gap-3 mb-4">
               <div className="w-[38px] h-[38px] rounded-full bg-teal flex items-center justify-center font-display font-semibold text-15 text-ground shrink-0">
                 {user?.name ? user.name.charAt(0).toUpperCase() : "U"}
@@ -83,29 +80,16 @@ export const SettingsModal: FunctionalComponent<SettingsModalProps> = ({
           <div className="bg-raised border border-hairline rounded-card p-[18px]">
             <div className="flex items-center justify-between mb-2.5">
               <span className="font-mono text-10 tracking-wide uppercase text-muted">Daily Usage Quota</span>
-              <span className="font-mono text-12 font-semibold text-ink">
-                {rem} / {max} Available
-              </span>
+              {current && (
+                <span className="font-mono text-12 font-semibold text-ink">
+                  {current.scansRemaining} / {current.maxDailyScans} Available
+                </span>
+              )}
             </div>
             <div className="h-[5px] bg-raised-2 rounded-[3px] overflow-hidden mb-2.5">
               <div className="h-full bg-teal" style={{ width: `${pct}%` }} />
             </div>
             <div className="font-sans text-11 text-muted">Resets daily at 00:00 UTC.</div>
-          </div>
-
-          {/* Upgrade nudge */}
-          <div className="bg-teal/5 border border-teal/25 rounded-card p-4">
-            <div className="font-sans font-semibold text-13 text-ink mb-[5px]">Need more scans?</div>
-            <div className="font-sans text-12 leading-[1.55] text-muted mb-3">
-              Upgrade for unlimited daily scans and priority analysis.
-            </div>
-            <button
-              type="button"
-              className="inline-flex items-center gap-[5px] bg-transparent p-0 font-sans font-semibold text-12 text-teal-2"
-            >
-              Upgrade plan
-              <ArrowRight className="w-[11px] h-[11px]" />
-            </button>
           </div>
         </div>
       </div>

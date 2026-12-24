@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sign In — Alpha</title>
-  <meta name="description" content="Sign in to Alpha with Google to unlock your daily free scans and sync your account." />
+  <meta name="description" content="Sign in to Alpha with Google to get 10 scans a day and sync your account." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
@@ -34,12 +34,16 @@
         </div>
         <h1 class="font-display font-semibold text-17 text-ink">Sign in to Alpha</h1>
         <p class="mt-2 text-13 text-muted leading-relaxed">
-          Sign in with Google to unlock your daily free scans and sync your account.
+          Sign in with Google to get 10 scans a day and sync your account.
         </p>
       </div>
 
       <p id="login-error" hidden class="mb-4 text-center text-11 text-red bg-red/10 border border-red/30 rounded-row py-2 px-3">
         Sign-in didn't complete. Please try again.
+      </p>
+
+      <p class="mb-4 text-center text-11 text-muted leading-relaxed">
+        Alpha is invite-only. Only invited Google accounts can sign in.
       </p>
 
       <button
@@ -57,9 +61,7 @@
       </button>
 
       <p class="mt-5 text-center text-11 text-muted leading-relaxed">
-        By continuing, you agree to Alpha's
-        <a href="/terms" class="text-muted hover:text-teal-2 underline underline-offset-2">Terms of Service</a>
-        and
+        See how Alpha uses your data in its
         <a href="/privacy" class="text-muted hover:text-teal-2 underline underline-offset-2">Privacy Policy</a>.
       </p>
     </div>
@@ -70,7 +72,6 @@
       <span>&copy; 2026 Alpha</span>
       <div class="flex items-center gap-5">
         <a href="/privacy" class="hover:text-ink transition-colors">Privacy</a>
-        <a href="/terms" class="hover:text-ink transition-colors">Terms</a>
       </div>
     </div>
   </footer>

@@ -9,8 +9,17 @@ import { requireEnv, DEV_DEFAULTS } from "../utils/env";
 // entry, both driven by VITE_WEB_ORIGIN (see extension/.env.example).
 const ALPHA_WEB_ORIGIN = requireEnv(import.meta.env.VITE_WEB_ORIGIN, "VITE_WEB_ORIGIN", DEV_DEFAULTS.webOrigin);
 
+// Keys earlier versions used to keep the last scan, its chat and its
+// screenshot in the browser. The scan now lives only in the side panel's
+// memory, so an install or update removes them.
+const RETIRED_STORAGE_KEYS = ["lastAnalysis", "lastScanId", "lastCapturedImage", "chatHistory"];
+
 // Enable side panel to open on extension action click
 chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.remove(RETIRED_STORAGE_KEYS).catch((err) => {
+    console.warn("Failed to remove old scan data:", err);
+  });
+
   if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
     chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((err) => {
       console.warn("Failed to set side panel behavior:", err);
@@ -113,7 +122,7 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
   if (message.type === "ALPHA_AUTH_SUCCESS") {
     // This is the extension's only credential — it has no cookie jar, so it
     // must survive a browser restart, unlike a short-lived token that could
-    // be re-derived from something else (see AGENTS.md §2a).
+    // be re-derived from something else.
     const token = message.token as string | undefined;
     const user = message.user as UserProfile | undefined;
 

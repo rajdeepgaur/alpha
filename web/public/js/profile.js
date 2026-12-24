@@ -6,14 +6,14 @@ import { sendToExtension } from "./extension-bridge.js";
   var avatarEl = document.getElementById("profile-avatar");
   var nameEl = document.getElementById("profile-name");
   var emailEl = document.getElementById("profile-email");
-  var planBadgeEl = document.getElementById("profile-plan-badge");
   var scanCountEl = document.getElementById("profile-scan-count");
   var usageBarEl = document.getElementById("profile-usage-bar");
   var errorEl = document.getElementById("profile-error");
   var signOutBtn = document.getElementById("sign-out-btn");
 
+  // The avatar's w-14 h-14 rounded-full stay: they give it its circle.
   function clearSkeleton(el) {
-    el.classList.remove("animate-pulse", "bg-raised-2", "w-32", "w-44", "w-14", "w-16", "w-1/3", "h-3.5", "h-3", "h-4", "rounded");
+    el.classList.remove("animate-pulse", "bg-raised-2", "w-32", "w-44", "w-16", "w-1/3", "h-3.5", "h-3", "h-4", "rounded");
   }
 
   function showError() {
@@ -51,23 +51,13 @@ import { sendToExtension } from "./extension-bridge.js";
     clearSkeleton(emailEl);
     emailEl.textContent = user.email;
 
-    clearSkeleton(planBadgeEl);
-    planBadgeEl.textContent = user.plan + " PLAN";
-    planBadgeEl.className =
-      "px-1.5 py-0.5 rounded text-10 font-mono font-bold " +
-      (user.plan === "PRO"
-        ? "bg-amber/20 text-amber border border-amber/40"
-        : "bg-raised-2 text-muted");
-
     clearSkeleton(scanCountEl);
-    scanCountEl.textContent = usage.isPro
-      ? usage.scanCount + " (unlimited)"
-      : usage.scanCount + " of " + usage.maxDailyScans;
+    scanCountEl.textContent = usage.scanCount + " of " + usage.maxDailyScans;
 
     clearSkeleton(usageBarEl);
-    var pct = usage.isPro ? 100 : Math.min(100, (usage.scanCount / usage.maxDailyScans) * 100);
+    var pct = Math.min(100, (usage.scanCount / usage.maxDailyScans) * 100);
     usageBarEl.style.width = pct + "%";
-    usageBarEl.className = "h-full rounded-full " + (usage.scansRemaining > 0 || usage.isPro ? "bg-teal" : "bg-red");
+    usageBarEl.className = "h-full rounded-full " + (usage.scansRemaining > 0 ? "bg-teal" : "bg-red");
   }
 
   loadProfile().catch(function (err) {

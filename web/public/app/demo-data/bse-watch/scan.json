@@ -1,0 +1,65 @@
+{
+    "scan": {
+        "id": "fa6d08bf-398a-46ca-8a04-d5ece13aa268",
+        "asset": "BSE Ltd.",
+        "timeframe": "1D",
+        "verdict": "WATCH",
+        "summary": "Daily structure remains bearish, with lower highs and lower lows after the June peak. The latest strong rebound from the 3,190–3,280 area is not yet a confirmed trend reversal; price remains below resistance near 3,475–3,490.",
+        "createdAt": "2026-12-22T08:30:05.670Z",
+        "messageCount": 4,
+        "analysis": {
+            "chartDetected": true,
+            "asset": "BSE Ltd.",
+            "price": "3,384.0",
+            "timeframe": "1D",
+            "verdict": "WATCH",
+            "summary": "Daily structure remains bearish, with lower highs and lower lows after the June peak. The latest strong rebound from the 3,190–3,280 area is not yet a confirmed trend reversal; price remains below resistance near 3,475–3,490.",
+            "bullishScenario": {
+                "confirmationTrigger": "Daily close above 3,490, reclaiming the nearby moving-average resistance zone",
+                "invalidationLevel": "Daily close below 3,190",
+                "keyLevelsToWatch": "Support: 3,280 and 3,190 | Resistance: 3,475–3,490, then 3,600"
+            },
+            "bearishScenario": {
+                "confirmationTrigger": "Daily close below 3,190, breaking the recent swing-low support area",
+                "invalidationLevel": "Daily close above 3,600",
+                "keyLevelsToWatch": "Resistance: 3,475–3,490 and 3,600 | Support: 3,280, then 3,190"
+            },
+            "technicalConfluences": {
+                "trend": "Bearish daily swing structure with successive lower highs and lower lows since the June peak; the latest candle shows a short-term rebound from support.",
+                "patterns": "Potential support-base rebound, but no confirmed reversal pattern or breakout is visible.",
+                "indicators": [
+                    "Price at 3,384.0 is above the displayed levels near 3,363.5, 3,343.0, and 3,280.4, but remains below the 3,475.5–3,489.8 resistance zone.",
+                    "Latest daily candle is strongly positive, with a low of 3,193.2 and close of 3,384.0.",
+                    "Latest displayed volume is about 4.33M versus the chart's approximately 4.82M volume reference; no clear volume expansion confirmation is visible."
+                ]
+            },
+            "timestamp": "2026-12-22T08:30:05.253Z"
+        }
+    },
+    "messages": [
+        {
+            "id": "586ab98f-16ff-4072-9d06-639bae45bf3a",
+            "role": "user",
+            "content": "How should I size the position once BSE triggers?",
+            "createdAt": "2026-12-22T08:40:59.432Z"
+        },
+        {
+            "id": "a948c7ec-e900-4e2b-8f63-4af8c6d618fd",
+            "role": "assistant",
+            "content": "Size from the **distance to your technical stop**, not from the share price.\n\n- **Bullish trigger:** Daily close above **3,490**. Use a stop beneath the confirmed breakout/retest swing low; a close back below the **3,475–3,490** reclaim zone may signal a failed breakout. The broader bullish thesis is invalidated below **3,190**, but using that as the stop may make the position very small.\n- **Bearish trigger:** Daily close below **3,190**. Place the stop above the breakdown/retest swing high; a close back above that level weakens the breakdown. The broader bearish invalidation is a daily close above **3,600**.\n\n**Position size = account risk budget ÷ (entry price − stop price)** for a long, or **account risk budget ÷ (stop price − entry price)** for a short. Many traders cap planned risk at roughly **0.5–1% of account equity per trade**; include slippage and costs. If the stop required by the chart makes the position too large, reduce shares—don’t move the stop closer just to increase size. Add only if a swing-timeframe retest confirms, and don’t average down into invalidation.",
+            "createdAt": "2026-12-22T08:41:07.306Z"
+        },
+        {
+            "id": "27aaf6d3-d632-473e-a03a-59ae90ec00d1",
+            "role": "user",
+            "content": "What price alert should I set to catch entry?",
+            "createdAt": "2026-12-22T08:41:10.926Z"
+        },
+        {
+            "id": "f118177a-a110-4718-9ff2-09802156a705",
+            "role": "assistant",
+            "content": "Set **two alerts**:\n\n- **Bullish:** **3,475** as an early warning; treat a **daily close above 3,490** as the confirmation trigger. Ideally, wait for a hold or retest of the reclaimed zone rather than chasing an intraday spike.\n- **Bearish:** **3,200** as an early warning; treat a **daily close below 3,190** as the breakdown confirmation. A brief intraday dip below support alone is not enough.\n\nThe alert flags a level; it is **not an automatic entry**. Keep the broader scenario invalidations in view: **3,190** for the bullish thesis and **3,600** for the bearish thesis.",
+            "createdAt": "2026-12-22T08:41:15.980Z"
+        }
+    ]
+}

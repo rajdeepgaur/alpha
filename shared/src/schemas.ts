@@ -111,6 +111,55 @@ export const AnalysisResponseSchema = z.object({
   timestamp: robustString.optional().describe("ISO timestamp of analysis generation")
 });
 
+/**
+ * What POST /analyze returns: the analysis, plus the saved scan's id when the
+ * scan was stored (a chart was found and the timeframe is long enough).
+ */
+export const AnalyzeResponseSchema = AnalysisResponseSchema.extend({
+  scanId: z.string().uuid().optional()
+});
+
+/**
+ * One saved scan in the user's history. messageCount counts the scan's saved
+ * chat messages, user and assistant together; it is for display only.
+ */
+export const ScanSummarySchema = z.object({
+  id: z.string().uuid(),
+  asset: z.string().nullable(),
+  timeframe: z.string().nullable(),
+  verdict: VerdictSchema,
+  summary: z.string().nullable(),
+  createdAt: z.string(), // ISO timestamp
+  messageCount: z.number().int().nonnegative()
+});
+
+/**
+ * GET /scans: one page of the user's scans, newest first. nextCursor is null
+ * when there are no more scans.
+ */
+export const ScanListResponseSchema = z.object({
+  items: z.array(ScanSummarySchema),
+  nextCursor: z.string().nullable()
+});
+
+/**
+ * GET /scans/:id: the scan with its stored analysis, and its chat messages,
+ * oldest first.
+ */
+export const ScanDetailResponseSchema = z.object({
+  scan: ScanSummarySchema.extend({
+    analysis: AnalysisResponseSchema
+  }),
+  messages: z.array(
+    z.object({
+      id: z.string().uuid(),
+      role: z.enum(["user", "assistant"]),
+      content: z.string(),
+      createdAt: z.string() // ISO timestamp
+    })
+  )
+});
+
 export const AnalyzeRequestSchema = z.object({
   image: z.string().min(1, "Base64 image data is required"),
   mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]).default("image/png"),
@@ -125,20 +174,24 @@ export const ChatMessageSchema = z.object({
   timestamp: z.string()
 });
 
-export const ChatRequestSchema = z.object({
-  messages: z.array(ChatMessageSchema),
-  analysisContext: AnalysisResponseSchema.optional(),
-  image: z.string().optional()
-});
-
-export const UserPlanSchema = z.enum(["FREE", "PRO"]);
+/**
+ * POST /chat: one new message about a saved scan. The server loads the scan's
+ * analysis and recent messages itself. Strict, so a client still sending
+ * `messages` or `analysisContext` gets a 400 instead of having them dropped.
+ */
+export const ChatRequestSchema = z
+  .object({
+    scanId: z.string().uuid(),
+    message: z.string().min(1).max(1000),
+    image: z.string().optional()
+  })
+  .strict();
 
 export const UserProfileSchema = z.object({
   id: z.string(),
   email: z.string().email(),
   name: z.string().nullable().optional(),
   avatarUrl: z.string().nullable().optional(),
-  plan: UserPlanSchema.default("FREE"),
   createdAt: z.string()
 });
 
@@ -147,6 +200,5 @@ export const UsageStatusSchema = z.object({
   date: z.string(), // "YYYY-MM-DD"
   scanCount: z.number().int().nonnegative(),
   maxDailyScans: z.number().int().positive(),
-  scansRemaining: z.number().int().nonnegative(),
-  isPro: z.boolean()
+  scansRemaining: z.number().int().nonnegative()
 });

@@ -20,9 +20,43 @@ import type { Verdict } from "@alpha/shared";
 export interface VerdictCardProps {
   verdict: Verdict;
   summary?: string;
+  /** When the scan was made (ISO). Without one, no time is shown. */
   timestamp?: string;
+  /** A past scan: show the day as well as the time. */
+  showDate?: boolean;
   asset?: string;
   timeframe?: string;
+}
+
+const TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
+
+/** Days from `date` to today, in the user's time zone (0 = today, 1 = yesterday). */
+export function daysAgo(date: Date): number {
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((startOfDay(new Date()) - startOfDay(date)) / 86_400_000);
+}
+
+/** "14:32" in the user's locale. */
+export function formatScanTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], TIME_FORMAT);
+}
+
+/**
+ * A saved scan's day and time: "Today, 09:40", "Yesterday, 16:02", "3 Dec, 14:32",
+ * and the year too when it isn't this year.
+ */
+export function formatScanDate(iso: string): string {
+  const date = new Date(iso);
+  const time = formatScanTime(iso);
+  const ago = daysAgo(date);
+  if (ago === 0) return `Today, ${time}`;
+  if (ago === 1) return `Yesterday, ${time}`;
+  const day = date.toLocaleDateString([], {
+    day: "numeric",
+    month: "short",
+    ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}),
+  });
+  return `${day}, ${time}`;
 }
 
 interface VerdictStyle {
@@ -88,14 +122,13 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
   verdict,
   summary,
   timestamp,
+  showDate = false,
   timeframe,
 }) => {
   const style = VERDICT_STYLES[verdict];
   const badgeLabel = BADGE_LABELS[verdict] ?? verdict;
 
-  const timeFormatted = timestamp
-    ? new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const timeFormatted = timestamp ? (showDate ? formatScanDate(timestamp) : formatScanTime(timestamp)) : null;
 
   const isInvalidTimeframe = verdict === "INVALID_TIMEFRAME";
   const VerdictIcon = style?.icon;
@@ -120,7 +153,7 @@ export const VerdictCard: FunctionalComponent<VerdictCardProps> = ({
           </span>
         </div>
         <div className="font-sans font-semibold text-13 text-ink">{style?.title ?? "Analysis Complete"}</div>
-        <div className="font-mono text-10 text-muted mt-0.5">{timeFormatted}</div>
+        {timeFormatted && <div className="font-mono text-10 text-muted mt-0.5">{timeFormatted}</div>}
       </div>
 
       {isInvalidTimeframe ? (

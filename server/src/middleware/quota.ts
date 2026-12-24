@@ -1,53 +1,54 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { env } from "../config/env.js";
 import { db } from "../db/index.js";
-import { dailyUsage, subscriptions } from "../db/schema.js";
 
-// No `subscriptions` row means FREE plan at this default — rows are only
-// created when a user actually upgrades.
-const FREE_DAILY_LIMIT = 50;
-
-export interface Entitlement {
-  plan: string;
-  dailyScanLimit: number | null;
-}
-
-export async function getEntitlement(userId: string): Promise<Entitlement> {
-  const [row] = await db
-    .select({ plan: subscriptions.plan, dailyScanLimit: subscriptions.dailyScanLimit })
-    .from(subscriptions)
-    .where(eq(subscriptions.userId, userId))
-    .limit(1);
-
-  return row ?? { plan: "FREE", dailyScanLimit: FREE_DAILY_LIMIT };
-}
-
-export async function checkAndIncrementQuota(userId: string, dailyScanLimit: number | null): Promise<boolean> {
-  if (dailyScanLimit === null) return true; // unlimited plan (e.g. PRO)
-
-  const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD" in UTC
-
+export async function checkAndIncrementQuota(
+  userId: string,
+  today: string // "YYYY-MM-DD" in UTC
+): Promise<boolean> {
   const result = await db.execute(sql`
     INSERT INTO daily_usage (user_id, date, scan_count)
     VALUES (${userId}, ${today}, 1)
     ON CONFLICT (user_id, date)
     DO UPDATE SET scan_count = daily_usage.scan_count + 1, updated_at = NOW()
-    WHERE daily_usage.scan_count < ${dailyScanLimit}
+    WHERE daily_usage.scan_count < ${env.FREE_DAILY_SCAN_LIMIT}
     RETURNING scan_count;
   `);
 
-  return result.rows.length > 0; // false if the resolved limit is already consumed today
+  return result.rows.length > 0; // false if today's limit is already used up
 }
 
-export async function quotaGuard(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+/**
+ * Gives back one scan on the UTC date it was counted (from consumeDailyScan),
+ * for a scan that failed after it was counted. Never takes the count below 0.
+ */
+export async function refundQuota(userId: string, date: string): Promise<void> {
+  await db.execute(sql`
+    UPDATE daily_usage
+    SET scan_count = scan_count - 1, updated_at = NOW()
+    WHERE user_id = ${userId} AND date = ${date} AND scan_count > 0;
+  `);
+}
+
+/**
+ * Counts one scan against the user's daily limit. Call it only once the request
+ * body is known to be valid. Returns the UTC date ("YYYY-MM-DD") the scan was
+ * counted on, for refundQuota, or null, with the 429 already sent, if the limit
+ * is used up.
+ */
+export async function consumeDailyScan(request: FastifyRequest, reply: FastifyReply): Promise<string | null> {
   const user = request.user!;
-  const entitlement = await getEntitlement(user.id);
-  const allowed = await checkAndIncrementQuota(user.id, entitlement.dailyScanLimit);
+  const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD" in UTC
+  const allowed = await checkAndIncrementQuota(user.id, today);
 
   if (!allowed) {
     reply.code(429).send({
       error: "QUOTA_EXCEEDED",
-      message: "Daily scan limit reached. Try again tomorrow or upgrade to PRO."
+      message: "Daily scan limit reached. Try again tomorrow."
     });
+    return null;
   }
+
+  return today;
 }

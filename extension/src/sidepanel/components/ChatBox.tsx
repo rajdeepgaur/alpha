@@ -4,17 +4,64 @@
  * about the current chart scan.
  */
 import { useState, useRef, useEffect } from "preact/hooks";
-import type { FunctionalComponent } from "preact";
-import { Sparkles, Send, ChevronDown } from "lucide-preact";
+import type { FunctionalComponent, RefObject } from "preact";
+import { Sparkles, Send, ChevronDown, CircleAlert, Clock, Scan, Info, X } from "lucide-preact";
 import type { ChatMessage, AnalysisResponse } from "@alpha/shared";
+import type { ChatStatus } from "../hooks/useAlphaState";
 
 export interface ChatBoxProps {
   messages: ChatMessage[];
   isLoading: boolean;
   streamingMessageId?: string | null;
   analysis?: AnalysisResponse;
-  onSendMessage: (text: string) => void;
+  /** "unavailable" and "daily-limit" replace the quick prompts and the input with a note. */
+  status: ChatStatus;
+  /** Shows the "Too many messages" line above the input. */
+  isRateLimited: boolean;
+  /** Resolves to false when the message wasn't taken, so the text goes back in the input. */
+  onSendMessage: (text: string) => Promise<boolean>;
+  /** The side panel's header; the resizable chat reaches up to just below it. */
+  headerRef: RefObject<HTMLElement>;
+  /** The active scan has no screenshot: an info button in the title row explains the chat is text-only. */
+  isTextOnly?: boolean;
 }
+
+/** The note shown in place of the quick prompts and the input. */
+const CHAT_NOTES: Record<Exclude<ChatStatus, "ready">, { Icon: typeof Clock; text: string }> = {
+  unavailable: { Icon: Scan, text: "Scan again to chat about this chart." },
+  "daily-limit": { Icon: Clock, text: "Daily chat limit reached. Try again tomorrow." },
+};
+
+/** How much one Up/Down arrow press on the resize handle changes the chat's height. */
+const RESIZE_KEY_STEP_PX = 24;
+/** Room for two lines of messages: one two-line bubble (2 × 12px × 1.6 line height, plus padding and border). */
+const MIN_MESSAGES_PX = 56;
+/** The chat's border-t: at the maximum it lies on the scan row's bottom border, so the two show as one line. */
+const BORDER_OVERLAP_PX = 1;
+/** The footer's gap-2.5, which the messages area brings with it when it isn't rendered yet. */
+const FOOTER_GAP_PX = 10;
+
+/**
+ * The chat's height limits, measured from the live layout. Min: everything in the
+ * chat except the messages, plus two lines of messages once there are any. Max: the chat reaches up
+ * to the side panel's header (brand row and scan row), its top edge on the header's bottom edge.
+ */
+function measureHeightBounds(
+  footer: HTMLElement,
+  messagesArea: HTMLElement | null,
+  header: HTMLElement | null,
+  hasMessages: boolean
+) {
+  const messagesHeight = messagesArea ? messagesArea.offsetHeight : -FOOTER_GAP_PX;
+  const min = footer.offsetHeight - messagesHeight + (hasMessages ? MIN_MESSAGES_PX : 0);
+
+  const headerBottom = header ? header.getBoundingClientRect().bottom : 0;
+  const max = Math.max(min, window.innerHeight - headerBottom + BORDER_OVERLAP_PX);
+
+  return { min, max };
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /**
  * Extracts only the concise ticker/symbol from an asset string that may contain
@@ -146,14 +193,6 @@ function getTailoredQuickPrompts(analysis?: AnalysisResponse): string[] {
     ];
   }
 
-  if (analysis.verdict === "INVALID_TIMEFRAME") {
-    return [
-      `Why is ${tf} unsuitable for swing trading?`,
-      "What should I look for once I switch to 4h?",
-      "How do 4h swing setups filter intraday noise?",
-    ];
-  }
-
   return [
     "What is the exact invalidation rule?",
     "Explain the technical confluences",
@@ -167,16 +206,30 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
   isLoading,
   streamingMessageId,
   analysis,
+  status,
+  isRateLimited,
   onSendMessage,
+  headerRef,
+  isTextOnly = false,
 }) => {
   const [inputText, setInputText] = useState("");
-  // ChatBox remounts fresh each time it appears (App.tsx only renders it in the
-  // "analyzed" view state). If it mounts already carrying messages, that's a
-  // restored previous analysis's chat history, so start collapsed; a brand-new
-  // scan mounts with an empty thread, so start expanded. Either way, collapse
-  // state is then left entirely to the user via the toggle from here on.
-  const [collapsed, setCollapsed] = useState(() => messages.length > 0);
+  // ChatBox remounts fresh whenever the active scan changes (App keys it by the
+  // scan). It always starts expanded, even with messages, per the Opened from
+  // History board; collapse state is then left entirely to the user via the
+  // toggle from here on.
+  const [collapsed, setCollapsed] = useState(false);
+  // The text-only message, closed by default.
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const infoButtonRef = useRef<HTMLButtonElement>(null);
+  const infoRef = useRef<HTMLDivElement>(null);
   const messagesAreaRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
+  // The chat's height once the user has resized it; null keeps the natural height.
+  // Component state only, so it resets each time the side panel is reopened.
+  const [height, setHeight] = useState<number | null>(null);
+  const dragRef = useRef<{ pointerId: number; startY: number; startHeight: number; min: number; max: number } | null>(
+    null
+  );
 
   const symbol = extractTickerSymbol(analysis?.asset);
   const quickPrompts = getTailoredQuickPrompts(analysis);
@@ -188,13 +241,100 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
     }
   }, [messages, isLoading]);
 
+  // Keep a resized chat inside its limits when they change: the side panel gets
+  // shorter, the first message arrives (the minimum gains two lines of messages),
+  // the "Too many messages" line comes or goes, or the thread is re-expanded.
+  // Collapsed, the chat has no resized height to keep.
+  const hasMessages = messages.length > 0;
+  const isResized = height !== null;
+  useEffect(() => {
+    if (!isResized || collapsed) return;
+    const reclamp = () => {
+      const footer = footerRef.current;
+      if (!footer) return;
+      const { min, max } = measureHeightBounds(footer, messagesAreaRef.current, headerRef.current, hasMessages);
+      setHeight((h) => (h === null ? h : clamp(h, min, max)));
+    };
+    reclamp();
+    window.addEventListener("resize", reclamp);
+    return () => window.removeEventListener("resize", reclamp);
+  }, [isResized, collapsed, hasMessages, isRateLimited]);
+
+  // The text-only message closes on its close button, Esc, a click outside, or
+  // a second click on the info button.
+  useEffect(() => {
+    if (!isInfoOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (infoRef.current?.contains(target) || infoButtonRef.current?.contains(target)) return;
+      setIsInfoOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isInfoOpen]);
+
+  const closeInfo = () => {
+    setIsInfoOpen(false);
+    infoButtonRef.current?.focus();
+  };
+
+  const handleInfoKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && isInfoOpen) {
+      // Only the message closes, not the History drawer or anything else.
+      e.stopPropagation();
+      closeInfo();
+    }
+  };
+
+  const handleResizePointerDown = (e: PointerEvent) => {
+    const footer = footerRef.current;
+    if (!footer || e.button !== 0) return;
+    e.preventDefault();
+    // Capture keeps the drag going when the pointer leaves the handle.
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const { min, max } = measureHeightBounds(footer, messagesAreaRef.current, headerRef.current, hasMessages);
+    dragRef.current = { pointerId: e.pointerId, startY: e.clientY, startHeight: footer.offsetHeight, min, max };
+  };
+
+  const handleResizePointerMove = (e: PointerEvent) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    // Dragging up makes the chat taller.
+    setHeight(clamp(drag.startHeight + (drag.startY - e.clientY), drag.min, drag.max));
+  };
+
+  const endResizeDrag = (e: PointerEvent) => {
+    if (dragRef.current?.pointerId === e.pointerId) dragRef.current = null;
+  };
+
+  const handleResizeKeyDown = (e: KeyboardEvent) => {
+    const step = e.key === "ArrowUp" ? RESIZE_KEY_STEP_PX : e.key === "ArrowDown" ? -RESIZE_KEY_STEP_PX : 0;
+    const footer = footerRef.current;
+    if (!step || !footer) return;
+    e.preventDefault();
+    const { min, max } = measureHeightBounds(footer, messagesAreaRef.current, headerRef.current, hasMessages);
+    setHeight(clamp(footer.offsetHeight + step, min, max));
+  };
+
+  // A resized height applies only while the thread is open; collapsed, the chat
+  // shrinks to its header and input, and re-expanding brings the height back.
+  const isSized = height !== null && !collapsed;
+
+  const note = status === "ready" ? null : CHAT_NOTES[status];
+
+  // The input clears straight away; if the message isn't taken (rate limited),
+  // the text comes back so it can be re-sent, unless something new was typed.
+  const send = async (text: string) => {
+    if (isLoading) return;
+    setInputText("");
+    const accepted = await onSendMessage(text);
+    if (!accepted) setInputText((current) => current || text);
+  };
+
   const handleSubmit = (e: Event) => {
     e.preventDefault();
     const trimmed = inputText.trim();
-    if (trimmed && !isLoading) {
-      setInputText("");
-      onSendMessage(trimmed);
-    }
+    if (trimmed) send(trimmed);
   };
 
   const contextLabel = analysis?.asset
@@ -202,12 +342,52 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
     : null;
 
   return (
-    <footer className="border-t border-hairline px-4 pt-3.5 pb-4 flex flex-col gap-2.5 animate-fade-in shrink-0 z-10">
+    <footer
+      ref={footerRef}
+      style={isSized ? { height: `${height}px` } : undefined}
+      className="relative border-t border-hairline px-4 pt-3.5 pb-4 flex flex-col gap-2.5 animate-fade-in shrink-0 z-10"
+    >
+      {/* Resize handle on the top edge: drag, or Up/Down arrows when focused. */}
+      {!collapsed && (
+        <button
+          type="button"
+          aria-label="Resize chat. Drag, or use the up and down arrow keys"
+          title="Drag to resize"
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={endResizeDrag}
+          onPointerCancel={endResizeDrag}
+          onLostPointerCapture={endResizeDrag}
+          onKeyDown={handleResizeKeyDown}
+          className="group absolute -top-[7px] inset-x-0 h-3.5 p-0 bg-transparent cursor-ns-resize touch-none flex items-center justify-center outline-none"
+        >
+          <span className="w-9 h-1 rounded-sm bg-ink/30 group-hover:bg-ink/50 group-focus-visible:bg-teal-2 transition-colors" />
+        </button>
+      )}
+
       {/* Section Header */}
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 font-mono text-11 tracking-wide uppercase text-teal-2">
           <Sparkles className="w-3 h-3" />
           Technical Follow-Up
+          {/* Shown while collapsed too. */}
+          {isTextOnly && (
+            <button
+              ref={infoButtonRef}
+              type="button"
+              aria-label="About this chat: text only"
+              title="Text-only chat"
+              aria-expanded={isInfoOpen}
+              aria-controls="chat-text-only-message"
+              onClick={() => setIsInfoOpen((open) => !open)}
+              onKeyDown={handleInfoKeyDown}
+              className={`w-6 h-6 rounded-[6px] flex items-center justify-center p-0 shrink-0 ${
+                isInfoOpen ? "bg-teal/[0.16]" : "bg-transparent hover:bg-raised-2"
+              }`}
+            >
+              <Info className={`w-[13px] h-[13px] ${isInfoOpen ? "text-teal-2" : "text-muted"}`} aria-hidden="true" />
+            </button>
+          )}
         </span>
         <div className="flex items-center gap-2">
           {contextLabel && <span className="font-mono text-10 text-muted">{contextLabel}</span>}
@@ -224,13 +404,41 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
         </div>
       </div>
 
+      {/* The text-only message floats over the chat without moving it. */}
+      {isTextOnly && isInfoOpen && (
+        <div
+          ref={infoRef}
+          id="chat-text-only-message"
+          role="note"
+          onKeyDown={handleInfoKeyDown}
+          className="absolute z-20 top-11 inset-x-4 flex items-start gap-2.5 bg-raised-2 border border-ink/[0.18] rounded-row py-2.5 pr-1.5 pl-3 shadow-2xl animate-fade-in"
+        >
+          <span className="flex-1 font-sans text-12 leading-[1.55] text-ink/[0.75]">
+            <span className="font-semibold text-ink">Text-only chat.</span> The chart image from this scan isn't
+            saved, so Alpha answers from the saved analysis.
+          </span>
+          <button
+            type="button"
+            aria-label="Close message"
+            title="Close"
+            onClick={closeInfo}
+            className="w-6 h-6 rounded-[6px] bg-transparent hover:bg-raised flex items-center justify-center p-0 shrink-0"
+          >
+            <X className="w-[13px] h-[13px] text-ink" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {!collapsed && (
         <>
-          {/* Messages Drawer */}
-          {messages.length > 0 && (
+
+          {/* Messages Drawer. Once resized, it takes whatever height the chat
+              has left over (shown even before the first message, so the space
+              sits where messages will appear). */}
+          {(messages.length > 0 || isSized) && (
             <div
               ref={messagesAreaRef}
-              className="max-h-48 overflow-y-auto space-y-2.5 pr-1 transition-all duration-200"
+              className={`${isSized ? "flex-1 min-h-0" : "max-h-48"} overflow-y-auto space-y-2.5 pr-1`}
             >
               {messages.map((msg) => {
                 const isUser = msg.role === "user";
@@ -270,47 +478,70 @@ export const ChatBox: FunctionalComponent<ChatBoxProps> = ({
           )}
 
           {/* Quick Action Chips */}
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
-            {quickPrompts.map((promptText, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className="shrink-0 whitespace-nowrap px-3 py-2 rounded-pill font-sans text-12 text-ink bg-raised-2 border border-hairline hover:border-teal/40 transition-colors"
-                onClick={() => onSendMessage(promptText)}
-              >
-                {promptText}
-              </button>
-            ))}
-          </div>
+          {!note && (
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
+              {quickPrompts.map((promptText, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  className="shrink-0 whitespace-nowrap px-3 py-2 rounded-pill font-sans text-12 text-ink bg-raised-2 border border-hairline hover:border-teal/40 transition-colors"
+                  onClick={() => send(promptText)}
+                >
+                  {promptText}
+                </button>
+              ))}
+            </div>
+          )}
         </>
+      )}
+
+      {/* With no scan to chat about, or the daily limit hit, a note takes the
+          input's place. Earlier messages stay readable above it. */}
+      {note && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 bg-raised-2 border border-hairline rounded-row p-3"
+        >
+          <note.Icon className="w-[15px] h-[15px] text-muted shrink-0" aria-hidden="true" />
+          <span className="font-sans text-13 leading-[1.5] text-ink">{note.text}</span>
+        </div>
+      )}
+
+      {!note && isRateLimited && (
+        <div role="alert" className="flex items-center gap-[7px] font-sans text-12 text-amber">
+          <CircleAlert className="w-[13px] h-[13px] shrink-0" aria-hidden="true" />
+          Too many messages. Wait a minute and try again.
+        </div>
       )}
 
       {/* Input Field & Send Button — stays visible even when collapsed, so a
           new question can always be sent without expanding the thread first. */}
-      <form
-        onSubmit={handleSubmit}
-        className="flex items-center gap-2 bg-raised-2 border border-hairline rounded-row pl-3 pr-1.5 py-1.5"
-      >
-        <input
-          type="text"
-          value={inputText}
-          onInput={(e) => setInputText((e.target as HTMLInputElement).value)}
-          placeholder={
-            analysis?.asset
-              ? `Ask Alpha about this ${symbol} setup...`
-              : "Ask Alpha a follow-up question..."
-          }
-          disabled={isLoading}
-          className="flex-1 bg-transparent font-sans text-13 text-ink placeholder-muted outline-none border-none"
-        />
-        <button
-          type="submit"
-          disabled={isLoading || !inputText.trim()}
-          className="w-7 h-7 flex items-center justify-center rounded-chip bg-teal disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shrink-0"
+      {!note && (
+        <form
+          onSubmit={handleSubmit}
+          className="flex items-center gap-2 bg-raised-2 border border-hairline rounded-row pl-3 pr-1.5 py-1.5"
         >
-          <Send className="w-3.5 h-3.5 text-ground" />
-        </button>
-      </form>
+          <input
+            type="text"
+            value={inputText}
+            onInput={(e) => setInputText((e.target as HTMLInputElement).value)}
+            placeholder={
+              analysis?.asset
+                ? `Ask Alpha about this ${symbol} setup...`
+                : "Ask Alpha a follow-up question..."
+            }
+            disabled={isLoading}
+            className="flex-1 bg-transparent font-sans text-13 text-ink placeholder-muted outline-none border-none"
+          />
+          <button
+            type="submit"
+            disabled={isLoading || !inputText.trim()}
+            className="w-7 h-7 flex items-center justify-center rounded-chip bg-teal disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shrink-0"
+          >
+            <Send className="w-3.5 h-3.5 text-ground" />
+          </button>
+        </form>
+      )}
     </footer>
   );
 };

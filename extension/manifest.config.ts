@@ -19,7 +19,8 @@ export default defineManifest(({ mode }) => {
     version: "1.0.0",
     description:
       "Vision-first AI technical market analyst companion in Google Chrome side panel.",
-    // Master RSA key guaranteeing a deterministic extension ID (see .secrets/extension-key.pem).
+    // Public key that fixes the extension ID, so the website and server can trust it.
+    // The matching private key is kept outside the repo.
     key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAupKdlm3f6VoVWSofDT9PPtVP+hkteKl+da3jEvwKkq0UzhHB3sagwBGnQn2EoSODqQ37xzGBKDIsdvsZn3MK1Q1D5mP0j/K9DfG+kplQy2aiPnX8EJDzY0L983grol99LHNyhwbJ0IxZ1c4RKI+hemX4+tD09CAopQLX5XhL8fYYcIw00yp1mOg0nDw5yi0s0q8WqIgCn5D1ZI78vs283NN6MxYEKTIHLbv+pt8nPp++hMFQN0P8KrLIxtcPt29PuWo1aOs9WlZUcAO6RH7pP3Hnwtdk39quQL/ML3XTl68f4N1q1PjVhtHNAvJ9NhPfgcbiF8PfrO0YFhz90Pn8OwIDAQAB",
     permissions: ["sidePanel", "storage", "tabs", "activeTab"],
     host_permissions: ["<all_urls>"],

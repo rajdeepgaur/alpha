@@ -11,12 +11,14 @@ export function sendToExtension(message) {
       resolve(false);
       return;
     }
-    window.chrome.runtime.sendMessage(ALPHA_EXTENSION_ID, message, function () {
+    window.chrome.runtime.sendMessage(ALPHA_EXTENSION_ID, message, function (response) {
       if (window.chrome.runtime.lastError) {
         resolve(false);
         return;
       }
-      resolve(true);
+      // The service worker answers { ok: false } when it couldn't store the
+      // handoff; that is a failure too, not a delivery.
+      resolve(Boolean(response && response.ok));
     });
   });
 }

@@ -1,0 +1,59 @@
+{
+    "scan": {
+        "id": "ca77683b-ba8b-42f9-bfde-381e575f5aaf",
+        "asset": "SONACOMS",
+        "timeframe": "1D",
+        "verdict": "BULLISH",
+        "summary": "Daily structure is bullish: price is near the recent highs and remains above all displayed EMAs. A sustained move above the 620–625 area would extend the advance; nearby EMA support provides levels to monitor for a pullback.",
+        "createdAt": "2026-12-22T08:56:09.198Z",
+        "messageCount": 4,
+        "analysis": {
+            "chartDetected": true,
+            "asset": "SONACOMS",
+            "price": "619.40",
+            "timeframe": "1D",
+            "verdict": "BULLISH",
+            "summary": "Daily structure is bullish: price is near the recent highs and remains above all displayed EMAs. A sustained move above the 620–625 area would extend the advance; nearby EMA support provides levels to monitor for a pullback.",
+            "bullishScenario": {
+                "invalidationLevel": "Daily close below 590.61, the displayed 50 EMA and nearby support zone",
+                "keyLevelsToWatch": "Support: 615.13–608.68 (10/20 EMAs), then 590.61 | Resistance: 620–625, then higher ground if price clears the recent highs"
+            },
+            "technicalConfluences": {
+                "trend": "Bullish daily structure with a strong advance from the April lows and price holding above the rising 10, 20, 50, 100, and 200 EMAs.",
+                "patterns": "Consolidation near recent highs after a sharp advance; the chart is displayed as a line plot, so candlestick formations cannot be assessed.",
+                "indicators": [
+                    "Price at 619.40 is above the displayed 10 EMA (615.13) and 20 EMA (608.68)",
+                    "Displayed 50, 100, and 200 EMAs are progressively lower at 590.61, 564.40, and 538.92",
+                    "Recent volume is shown below the displayed 1.7M volume average"
+                ]
+            },
+            "timestamp": "2026-12-22T08:56:08.930Z"
+        }
+    },
+    "messages": [
+        {
+            "id": "611df313-466a-4794-abfc-1e0e33e99fff",
+            "role": "user",
+            "content": "What could be a potential entry zone?",
+            "createdAt": "2026-12-22T08:58:00.586Z"
+        },
+        {
+            "id": "5b553a56-aa76-4bc6-b5fe-9d4c3cbe3d76",
+            "role": "assistant",
+            "content": "Two swing-entry approaches stand out:\n\n- **Pullback entry:** Watch **615–609** (the 10/20-day EMA zone). Prefer a hold and bullish turn on the daily chart rather than placing an order blindly in the zone.\n- **Breakout entry:** Wait for a **decisive daily close above 625**, then look for that level to hold on a retest. Recent volume is below its average, so stronger participation would improve the breakout confirmation.\n\nPrice at **619.40** is near resistance, so chasing here offers less favorable entry location. The broader bullish setup is invalidated by a **daily close below 590.61**; size the trade so that level fits your risk plan.",
+            "createdAt": "2026-12-22T08:58:05.747Z"
+        },
+        {
+            "id": "13905fdf-c254-494e-be3b-ce2da7eba3bd",
+            "role": "user",
+            "content": "Explain the 1D EMA & RSI confluence",
+            "createdAt": "2026-12-22T08:58:15.047Z"
+        },
+        {
+            "id": "c3bf0ee0-1764-473d-9242-e3db8607163b",
+            "role": "assistant",
+            "content": "On the **1D chart**, the EMA structure is bullish: price at **619.40** is above the rising **10 EMA (615.13), 20 EMA (608.68), 50 EMA (590.61), 100 EMA (564.40), and 200 EMA (538.92)**. That alignment supports the uptrend, with **615–609** the first pullback-support zone and **590.61** the key daily invalidation level.\n\nThe prior chart context does **not include an RSI reading**, so I can’t confirm RSI confluence from it. As a guide:\n- **RSI holding above 50 and turning higher** would support bullish momentum.\n- **RSI above 70** signals stretched momentum, not an automatic reversal; watch for price weakness or bearish divergence near **620–625**.\n- **RSI falling below 50** would suggest momentum is weakening, especially if price also loses the 10/20 EMA zone.\n\nFor confirmation, look for price to hold **615–609** with RSI stabilizing, or a decisive daily close above **625** with RSI strengthening.",
+            "createdAt": "2026-12-22T08:58:21.787Z"
+        }
+    ]
+}

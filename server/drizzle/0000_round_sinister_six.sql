@@ -1,3 +1,40 @@
+CREATE EXTENSION IF NOT EXISTS vector;--> statement-breakpoint
+CREATE TABLE "chart_scans" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" text NOT NULL,
+	"asset" text,
+	"timeframe" text,
+	"verdict" text NOT NULL,
+	"summary" text,
+	"trade_setup" jsonb,
+	"confluences" jsonb,
+	"pattern_embedding" vector(768),
+	"created_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "daily_usage" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" text NOT NULL,
+	"date" date NOT NULL,
+	"scan_count" integer DEFAULT 0 NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "daily_usage_user_date_unique" UNIQUE("user_id","date")
+);
+--> statement-breakpoint
+CREATE TABLE "subscriptions" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" text NOT NULL,
+	"plan" text DEFAULT 'FREE' NOT NULL,
+	"status" text DEFAULT 'active' NOT NULL,
+	"daily_scan_limit" integer,
+	"stripe_customer_id" text,
+	"stripe_subscription_id" text,
+	"current_period_end" timestamp,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "subscriptions_user_id_unique" UNIQUE("user_id")
+);
+--> statement-breakpoint
 CREATE TABLE "account" (
 	"id" text PRIMARY KEY NOT NULL,
 	"account_id" text NOT NULL,

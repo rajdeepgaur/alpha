@@ -12,7 +12,7 @@ declare module "fastify" {
 /**
  * One validation path for both surfaces: `getSession` transparently accepts
  * either the website's session cookie or the extension's `Authorization:
- * Bearer` header (via Better Auth's bearer plugin) — see AGENTS.md §2a.
+ * Bearer` header (via Better Auth's bearer plugin).
  */
 export async function authenticate(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });

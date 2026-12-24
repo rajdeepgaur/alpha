@@ -1,5 +1,9 @@
 import { authClient } from "./auth-client.js";
 
+// Set by the server's sign-up allowlist (server/src/lib/auth.ts) when a
+// Google account that isn't invited tries to create an account.
+const NOT_INVITED_ERROR = "signup_disabled";
+
 (async function () {
   const params = new URLSearchParams(location.search);
   const source = params.get("source") === "extension" ? "extension" : undefined;
@@ -19,6 +23,8 @@ import { authClient } from "./auth-client.js";
   // failure here is ambiguous (signed in or not, we can't tell) — fail
   // open to the sign-in form rather than leaving the loader stuck forever,
   // since this page's whole job is to let the visitor attempt sign-in.
+  // An `error` in the URL means the last attempt failed: show it instead of
+  // forwarding, even if the website itself is signed in.
   let existingSession = null;
   try {
     const result = await authClient.getSession();
@@ -28,7 +34,7 @@ import { authClient } from "./auth-client.js";
   }
   clearTimeout(slowLoadTimer);
 
-  if (existingSession) {
+  if (existingSession && !params.get("error")) {
     location.replace("/auth-complete" + location.search);
     return;
   }
@@ -36,9 +42,16 @@ import { authClient } from "./auth-client.js";
   document.getElementById("login-loading").hidden = true;
   document.getElementById("login-card").hidden = false;
 
-  if (params.get("error")) {
-    document.getElementById("login-error").hidden = false;
+  const errorEl = document.getElementById("login-error");
+  const defaultErrorText = errorEl.textContent;
+
+  function showError(code) {
+    errorEl.textContent =
+      code === NOT_INVITED_ERROR ? "This Google account isn't invited to Alpha." : defaultErrorText;
+    errorEl.hidden = false;
   }
+
+  if (params.get("error")) showError(params.get("error"));
 
   const btn = document.getElementById("google-signin-btn");
 
@@ -48,10 +61,23 @@ import { authClient } from "./auth-client.js";
       const callbackURL = new URL("/auth-complete", location.origin);
       if (source) callbackURL.searchParams.set("source", source);
 
-      await authClient.signIn.social({ provider: "google", callbackURL: callbackURL.toString() });
+      // A refused sign-in comes back here with the page's query string kept
+      // (the extension's `source`). Drop any error from an earlier attempt so
+      // the new one isn't hidden behind it.
+      const errorCallbackURL = new URL("/login" + location.search, location.origin);
+      errorCallbackURL.searchParams.delete("error");
+      errorCallbackURL.searchParams.delete("error_description");
+
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: callbackURL.toString(),
+        errorCallbackURL: errorCallbackURL.toString()
+      });
+      // An HTTP error (e.g. a 429) is returned, not thrown.
+      if (error) throw error;
     } catch (err) {
       console.error("Google sign-in failed:", err);
-      document.getElementById("login-error").hidden = false;
+      showError();
       btn.disabled = false;
     }
   });

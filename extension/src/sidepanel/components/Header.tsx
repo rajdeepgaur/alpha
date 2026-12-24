@@ -1,37 +1,59 @@
 /**
  * Header Component
- * Top brand row (wordmark, quota, settings) + scan row (ticker/timeframe chips, Scan button).
- * The scan row collapses to a plain "Observing active tab" indicator whenever there's no
- * asset/timeframe to show yet (idle, no-chart, error) — the primary Scan CTA in that case
- * lives in EmptyState's own footer button instead, per the Idle board.
+ * Top brand row (wordmark, quota, New scan, History, settings) + scan row for the active scan.
+ * The scan row shows the active scan's ticker/timeframe chips, "Scanning chart..." while it
+ * runs, or a plain "Observing active tab" indicator when there's nothing to show (New scan,
+ * no-chart, error). It has no Scan button: a finished scan can't be rescanned, and New scan
+ * leads to Ready to Scan. A scan opened from History shows its date in place of the price.
  */
-import type { FunctionalComponent } from "preact";
-import { Settings, Eye, Clock } from "lucide-preact";
+import type { FunctionalComponent, RefObject } from "preact";
+import { Settings, Eye, History, Plus, LoaderCircle } from "lucide-preact";
 import type { UsageStatus } from "@alpha/shared";
 
-export interface HeaderProps {
-  asset?: string;
+export interface HeaderScan {
+  asset?: string | null;
+  timeframe?: string | null;
+  /** A fresh scan's price. */
   price?: string;
-  timeframe?: string;
-  isScanning: boolean;
-  usage: UsageStatus | null;
-  onAnalyze: () => void;
-  onOpenSettings: () => void;
+  /** A scan opened from History: its date ("Yesterday, 16:02"), shown in place of the price. */
+  date?: string;
 }
 
+export interface HeaderProps {
+  /** The active scan's chips; undefined when there's nothing to show. */
+  scan?: HeaderScan;
+  /** The active scan is running: the scan row says so. */
+  isScanning: boolean;
+  /** A scan is running, as the active one or in the background: New scan is disabled. */
+  isScanRunning: boolean;
+  usage: UsageStatus | null;
+  onNewScan: () => void;
+  onOpenSettings: () => void;
+  /** The History drawer is open. */
+  isHistoryOpen: boolean;
+  /** Opens the History drawer. Enabled during a scan. */
+  onOpenHistory: () => void;
+  /** Focus returns here when the drawer closes. */
+  historyButtonRef: RefObject<HTMLButtonElement>;
+}
+
+const ICON_BUTTON =
+  "w-[26px] h-[26px] rounded-chip border border-hairline flex items-center justify-center p-0";
+
 export const Header: FunctionalComponent<HeaderProps> = ({
-  asset,
-  price,
-  timeframe,
+  scan,
   isScanning,
+  isScanRunning,
   usage,
-  onAnalyze,
+  onNewScan,
   onOpenSettings,
+  isHistoryOpen,
+  onOpenHistory,
+  historyButtonRef,
 }) => {
-  const remaining = usage?.scansRemaining ?? 2;
-  const max = usage?.maxDailyScans ?? 2;
-  const isLow = remaining <= 0;
-  const hasResult = Boolean(asset || timeframe);
+  const isLow = usage !== null && usage.scansRemaining <= 0;
+  const isPast = scan?.date !== undefined;
+  const hasChips = Boolean(scan && (isPast || scan.asset || scan.timeframe));
 
   return (
     <header className="flex flex-col shrink-0 z-20">
@@ -39,36 +61,67 @@ export const Header: FunctionalComponent<HeaderProps> = ({
       <div className="flex items-center justify-between px-4 py-3.5 border-b border-hairline">
         <span className="font-display font-semibold text-15 text-ink">Alpha</span>
 
-        <div className="flex items-center gap-2.5">
-          {usage?.isPro ? (
-            <div className="flex items-center gap-1.5 font-mono text-11 text-amber">
-              <span className="w-[5px] h-[5px] rounded-full bg-amber inline-block" />
-              PRO
-            </div>
-          ) : (
+        <div className="flex items-center gap-2">
+          {/* Nothing until real usage has loaded */}
+          {usage && (
             <div
-              className={`flex items-center gap-1.5 font-mono text-11 ${isLow ? "text-red" : "text-muted"}`}
+              className={`flex items-center gap-1.5 font-mono text-11 mr-0.5 ${isLow ? "text-red" : "text-muted"}`}
             >
               <span
                 className={`w-[5px] h-[5px] rounded-full inline-block ${isLow ? "bg-red" : "bg-teal-2"}`}
               />
-              {remaining}/{max} Free
+              {`${usage.scansRemaining}/${usage.maxDailyScans} scans`}
             </div>
           )}
+
+          {isScanRunning ? (
+            <button
+              type="button"
+              disabled
+              aria-label="New scan. Not available while a scan is running"
+              title="A scan is running"
+              className={`${ICON_BUTTON} bg-transparent cursor-default`}
+            >
+              <LoaderCircle className="w-[13px] h-[13px] text-teal-2 animate-spin" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label="New scan"
+              title="New scan"
+              onClick={onNewScan}
+              className={`${ICON_BUTTON} bg-raised-2`}
+            >
+              <Plus className="w-3.5 h-3.5 text-ink" aria-hidden="true" />
+            </button>
+          )}
+
+          <button
+            ref={historyButtonRef}
+            type="button"
+            aria-label="History"
+            title="History"
+            aria-haspopup="dialog"
+            aria-expanded={isHistoryOpen}
+            onClick={onOpenHistory}
+            className={`${ICON_BUTTON} bg-raised-2`}
+          >
+            <History className="w-[13px] h-[13px] text-muted" aria-hidden="true" />
+          </button>
 
           <button
             type="button"
             aria-label="Settings"
             onClick={onOpenSettings}
-            className="w-[26px] h-[26px] rounded-chip bg-raised-2 border border-hairline flex items-center justify-center p-0"
+            className={`${ICON_BUTTON} bg-raised-2`}
           >
-            <Settings className="w-3.5 h-3.5 text-muted" />
+            <Settings className="w-[13px] h-[13px] text-muted" aria-hidden="true" />
           </button>
         </div>
       </div>
 
       {/* Scan row */}
-      <div className="flex items-center justify-between gap-2.5 px-4 py-3 border-b border-hairline">
+      <div className="flex items-center gap-1.5 px-4 py-3 border-b border-hairline min-w-0">
         {isScanning ? (
           <div className="flex items-center gap-2 text-11 min-w-0">
             <span className="relative flex h-2 w-2 shrink-0">
@@ -77,50 +130,40 @@ export const Header: FunctionalComponent<HeaderProps> = ({
             </span>
             <span className="font-mono text-teal-2 animate-pulse truncate">Scanning chart...</span>
           </div>
-        ) : hasResult ? (
-          <div className="flex gap-1.5 min-w-0">
-            <span className="inline-flex items-baseline gap-1.5 font-mono font-semibold text-12 text-ink bg-raised-2 px-[9px] py-[5px] rounded-chip whitespace-nowrap overflow-hidden text-ellipsis min-w-0">
-              <span className="truncate">{asset}</span>
-              {price && <span className="font-medium text-muted text-11 shrink-0">{price}</span>}
-            </span>
-            {timeframe && (
+        ) : hasChips && scan ? (
+          <>
+            {scan.asset ? (
+              <span className="inline-flex items-baseline gap-1.5 font-mono font-semibold text-12 text-ink bg-raised-2 px-[9px] py-[5px] rounded-chip whitespace-nowrap overflow-hidden min-w-0">
+                <span className="truncate">{scan.asset}</span>
+                {!isPast && scan.price && (
+                  <span className="font-medium text-muted text-11 shrink-0">{scan.price}</span>
+                )}
+              </span>
+            ) : (
+              isPast && (
+                <span className="font-sans italic font-semibold text-12 text-muted truncate min-w-0">
+                  Unknown asset
+                </span>
+              )
+            )}
+            {scan.timeframe ? (
               <span className="font-mono text-12 text-muted bg-raised-2 px-[9px] py-[5px] rounded-chip shrink-0">
-                {timeframe}
+                {scan.timeframe}
+              </span>
+            ) : (
+              isPast && <span className="font-sans italic text-11 text-muted shrink-0">Unknown timeframe</span>
+            )}
+            {isPast && (
+              <span className="ml-auto pl-1 font-mono text-11 text-muted whitespace-nowrap shrink-0">
+                {scan.date}
               </span>
             )}
-          </div>
+          </>
         ) : (
           <div className="inline-flex items-center gap-1.5 font-mono text-11 text-muted bg-raised-2 border border-hairline px-2.5 py-[5px] rounded-chip">
             <Eye className="w-[11px] h-[11px] text-muted" />
             Observing active tab
           </div>
-        )}
-
-        {(hasResult || isScanning) && (
-          <button
-            type="button"
-            disabled={isScanning}
-            onClick={onAnalyze}
-            className={`flex items-center gap-1.5 px-3 py-[7px] rounded-chip font-sans font-semibold text-12 shrink-0 transition-colors ${
-              isScanning
-                ? "bg-raised-2 border border-hairline text-muted cursor-not-allowed"
-                : "bg-raised-2 border border-hairline text-ink hover:border-teal/40"
-            }`}
-          >
-            {isScanning ? (
-              <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                />
-              </svg>
-            ) : (
-              <Clock className="w-3 h-3 text-ink" />
-            )}
-            <span>{isScanning ? "Analyzing..." : "Scan"}</span>
-          </button>
         )}
       </div>
     </header>

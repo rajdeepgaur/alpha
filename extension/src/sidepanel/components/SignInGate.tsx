@@ -50,7 +50,7 @@ export const SignInGate: FunctionalComponent<SignInGateProps> = ({ onSignIn }) =
             <span>Sign In / Sign Up</span>
           </button>
 
-          <p className="mt-3 font-mono text-11 text-muted">2 free scans every day · no card</p>
+          <p className="mt-3 font-mono text-11 text-muted">10 scans a day · invite-only</p>
         </div>
       </div>
     </div>

@@ -18,23 +18,27 @@ import { sendToExtension } from "./extension-bridge.js";
   function fail() {
     clearTimeout(slowLoadTimer);
     if (statusEl) statusEl.textContent = "Sign-in didn't complete. Redirecting...";
-    location.replace("/login?error=auth_failed");
+    // Keep `source` so a retry from the login page re-runs the extension handoff.
+    location.replace("/login?error=auth_failed" + (source ? "&source=" + source : ""));
   }
 
   try {
     // The OAuth callback already set our session cookie by the time this page
-    // loads — no exchange step needed. NOTE: the `session.token` field in this
-    // response BODY (not the `set-auth-token` response header) is what
-    // reliably carries the bearer credential here — verified empirically: the
-    // bearer plugin only emits that header on responses that themselves also
-    // set a fresh session cookie, which a plain getSession() read does not do.
-    // The bare body token is independently valid as a Bearer credential (the
-    // plugin re-signs unsigned tokens server-side before verifying).
+    // loads — no exchange step needed.
     const { data } = await authClient.getSession();
     if (!data) return fail();
     clearTimeout(slowLoadTimer);
 
-    const token = data.session.token;
+    // The server only accepts signed bearer tokens, and `data.session.token` is
+    // the raw one. This endpoint returns the signed token for our cookie.
+    const tokenRes = await fetch(API_ORIGIN + "/api/v1/auth/extension-token", { credentials: "include" });
+    if (!tokenRes.ok) {
+      if (source === "extension") return fail();
+      // The website itself runs on the cookie, so a direct login still worked.
+      location.replace("/profile");
+      return;
+    }
+    const { token } = await tokenRes.json();
 
     // Better Auth's own `user` object doesn't match the extension's
     // UserProfile shape (image vs. avatarUrl, no plan) — fetch our
@@ -50,7 +54,8 @@ import { sendToExtension } from "./extension-bridge.js";
 
       // Wait for the handoff to land before navigating away, so an in-flight
       // message isn't cut short by this tab's own redirect.
-      await sendToExtension({ type: "ALPHA_AUTH_SUCCESS", token: token, user: profile });
+      const delivered = await sendToExtension({ type: "ALPHA_AUTH_SUCCESS", token: token, user: profile });
+      if (!delivered) return fail();
 
       // Land on the profile page like any other sign-in; profile.js shows the
       // "closing this tab" popup when it sees ?source=extension.

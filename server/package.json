@@ -8,14 +8,20 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "tsx watch src/index.ts"
+    "dev": "tsx watch src/index.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.127",
+    "@ai-sdk/google": "^4.0.148",
+    "@ai-sdk/openai": "^4.0.143",
     "@alpha/shared": "*",
     "@fastify/cors": "^10.0.2",
+    "@fastify/rate-limit": "^11.3.0",
     "@fastify/sensible": "^6.0.3",
-    "@google/genai": "^2.19.0",
     "@neondatabase/serverless": "^0.10.4",
+    "ai": "^7.1.17",
     "better-auth": "^1.7.25",
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.45.2",
