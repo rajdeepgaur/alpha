@@ -18,10 +18,13 @@
         <span class="font-display font-semibold text-19 text-ink tracking-tight">Alpha</span>
       </a>
 
-      <nav class="flex items-center gap-7">
+      <nav aria-label="Main" class="flex items-center gap-7">
         <a href="#how-it-works" class="text-13 text-muted hover:text-ink transition-colors hidden sm:inline">How it works</a>
         <a href="/demo" class="text-13 text-muted hover:text-ink transition-colors">Demo</a>
-        <a id="header-auth-btn" href="/login" class="text-13 text-ink hover:text-teal-2 transition-colors">Sign in</a>
+        <a href="https://github.com/rajdeepgaur/alpha" target="_blank" rel="noopener" aria-label="GitHub" class="inline-flex items-center gap-1.5 text-13 text-muted hover:text-ink transition-colors">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>
+          <span class="hidden sm:inline">GitHub</span>
+        </a>
       </nav>
     </div>
   </header>
@@ -55,8 +58,8 @@
           sides of the setup: what confirms it, what invalidates it, and the key levels to watch.
         </p>
         <div class="flex flex-wrap items-center gap-3 mb-3">
-          <a href="/login" class="inline-block px-7 py-3.5 rounded-chip bg-teal font-sans font-semibold text-15 text-ground transition-opacity hover:opacity-90 active:scale-[0.98]">
-            Get Started Free
+          <a href="mailto:gaur.rajdeep95@gmail.com?subject=Alpha%20access" class="inline-block px-7 py-3.5 rounded-chip bg-teal font-sans font-semibold text-15 text-ground transition-opacity hover:opacity-90 active:scale-[0.98]">
+            Request access
           </a>
           <a href="/demo" class="inline-block px-7 py-3.5 rounded-chip border border-teal font-sans font-semibold text-15 text-teal-2 transition-colors hover:bg-teal/10 active:scale-[0.98]">
             See demo
@@ -232,13 +235,13 @@
     <!-- Final CTA -->
     <section class="max-w-[640px] mx-auto px-4 sm:px-8 py-24 text-center">
       <h2 class="font-display font-semibold text-[28px] text-ink mb-[26px]">Ready to scan your first chart?</h2>
-      <a href="/login" class="inline-block px-7 py-3.5 rounded-chip bg-teal font-sans font-semibold text-15 text-ground transition-opacity hover:opacity-90 active:scale-[0.98]">
-        Get Started Free
+      <a href="mailto:gaur.rajdeep95@gmail.com?subject=Alpha%20access" class="inline-block px-7 py-3.5 rounded-chip bg-teal font-sans font-semibold text-15 text-ground transition-opacity hover:opacity-90 active:scale-[0.98]">
+        Request access
       </a>
       <p class="mt-4 font-mono text-12 text-muted">
-        Want to try it?
-        <a href="mailto:gaur.rajdeep95@gmail.com" class="text-ink underline underline-offset-2 hover:text-teal-2 transition-colors">Email me</a>
-        and I'll send you a test build.
+        Alpha is invite-only for now. Or run it yourself: the code is on
+        <a href="https://github.com/rajdeepgaur/alpha" target="_blank" rel="noopener" class="text-ink underline underline-offset-2 hover:text-teal-2 transition-colors">GitHub</a>
+        (MIT).
       </p>
     </section>
   </main>
@@ -252,6 +255,5 @@
     </div>
   </footer>
 
-  <script type="module" src="js/nav.js"></script>
 </body>
 </html>
