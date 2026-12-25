@@ -10,6 +10,9 @@ const entry = (name) => fileURLToPath(new URL(`./public/${name}`, import.meta.ur
 
 export default defineConfig({
   root,
+  // Files copied as-is, with no hash in the name. The share image needs a
+  // fixed URL because og:image must be absolute.
+  publicDir: fileURLToPath(new URL("./static", import.meta.url)),
   plugins: [preact()],
   resolve: {
     // The extension's files must use the same preact as the page: two copies
